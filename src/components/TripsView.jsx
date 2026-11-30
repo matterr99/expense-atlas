@@ -74,8 +74,8 @@ export default function TripsView({
   const tripStats = useMemo(() => {
     if (!activeTrip) return null;
     const tripExps = expenses
-      .filter((e) => e.tripId === activeTrip.id)
-      .sort((a, b) => a.date.localeCompare(b.date));
+      .filter((e) => e.tripId === activeTrip.id && e.type !== 'income')
+      .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
     let totalUsd = 0;
     const byDay = {};

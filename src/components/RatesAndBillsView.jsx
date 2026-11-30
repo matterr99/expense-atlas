@@ -71,6 +71,7 @@ export default function RatesAndBillsView({
     const map = {};
     people.forEach((p) => (map[p] = { name: p, count: 0, officialUsd: 0, realUsd: 0 }));
     expenses.forEach((e) => {
+      if (e.type === 'income') return;
       const p = e.person || 'Home / General';
       if (!map[p]) map[p] = { name: p, count: 0, officialUsd: 0, realUsd: 0 };
       const c = computeExpenseValues(e, rateHistory, liveRates);
@@ -99,10 +100,10 @@ export default function RatesAndBillsView({
     onAddBill({
       id: `bill-${Date.now()}`,
       description: newBill.description.trim(),
-      category: newBill.category,
+      category: newBill.category || categories[0] || 'Utilities',
       amount: Number(newBill.amount),
       currency: newBill.currency,
-      person: newBill.person,
+      person: newBill.person || people[0] || 'Home / General',
       paidMonths: [],
     });
     setNewBill({ ...newBill, description: '', amount: '' });
@@ -222,16 +223,16 @@ export default function RatesAndBillsView({
                     gap: 8,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {isPaid ? <CheckCircle2 size={18} color="var(--success)" /> : <Circle size={18} color="var(--text-muted)" />}
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{bill.description}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                    {isPaid ? <CheckCircle2 size={18} color="var(--success)" style={{ flexShrink: 0 }} /> : <Circle size={18} color="var(--text-muted)" style={{ flexShrink: 0 }} />}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem', overflowWrap: 'anywhere' }}>{bill.description}</div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                         {bill.category} · {bill.person} · {formatMoney(bill.amount, bill.currency)}
                       </div>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                     {!isPaid ? (
                       <button className="btn btn-sm btn-primary" onClick={() => onPayBill(bill, currentMonth)}>
                         {t('markPaid')}
@@ -274,13 +275,19 @@ export default function RatesAndBillsView({
             <h3 className="card-title"><Users size={17} color="var(--accent)" /> {t('peopleTitle')}</h3>
           </div>
           <div className="table-wrap" style={{ marginBottom: 12 }}>
-            <table>
+            <table className="tx-table tx-compact">
+              <colgroup>
+                <col />
+                <col style={{ width: '52px' }} />
+                <col style={{ width: '98px' }} />
+                <col style={{ width: '98px' }} />
+              </colgroup>
               <thead>
                 <tr>
                   <th>{t('person')}</th>
                   <th className="num">#</th>
-                  <th className="num">{t('officialEquiv')}</th>
-                  <th className="num">{t('realEquiv')}</th>
+                  <th className="num" title={t('officialEquiv')}>{t('officialShort')}</th>
+                  <th className="num" title={t('realEquiv')}>{t('realShort')}</th>
                 </tr>
               </thead>
               <tbody>

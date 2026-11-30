@@ -231,6 +231,9 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
       }));
   }, [rateHistory]);
 
+  const showRateDots = rateChartData.length <= 40;
+  const rotateBudgetLabels = analytics.budgetVsActual.length > 5;
+
   return (
     <div>
       {/* Scope Filter Bar */}
@@ -381,7 +384,15 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
             <ResponsiveContainer>
               <BarChart data={analytics.budgetVsActual}>
                 <CartesianGrid strokeDasharray="2 4" stroke={GRID_STROKE} vertical={false} />
-                <XAxis dataKey="category" stroke={GRID_STROKE} tick={AXIS_TICK} />
+                <XAxis
+                  dataKey="category"
+                  stroke={GRID_STROKE}
+                  tick={rotateBudgetLabels ? { ...AXIS_TICK, fontSize: 10 } : AXIS_TICK}
+                  interval={rotateBudgetLabels ? 0 : 'preserveEnd'}
+                  angle={rotateBudgetLabels ? -25 : 0}
+                  textAnchor={rotateBudgetLabels ? 'end' : 'middle'}
+                  height={rotateBudgetLabels ? 56 : 30}
+                />
                 <YAxis stroke={GRID_STROKE} tick={AXIS_TICK} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: 'rgba(202, 140, 115, 0.06)' }} />
                 <Legend wrapperStyle={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem' }} />
@@ -506,9 +517,9 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
                   <YAxis stroke={GRID_STROKE} tick={AXIS_TICK} />
                   <Tooltip contentStyle={TOOLTIP_STYLE} />
                   <Legend wrapperStyle={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem' }} />
-                  <Line type="monotone" dataKey="bcvUsd" name="BCV USD" stroke="#CA8C73" strokeWidth={1.8} dot={{ r: 2.5, fill: '#CA8C73', strokeWidth: 0 }} />
-                  <Line type="monotone" dataKey="bcvEur" name="BCV EUR" stroke="#BCBABB" strokeWidth={1.5} strokeDasharray="3 3" dot={false} />
-                  <Line type="monotone" dataKey="parallelUsd" name="Parallel / USDT" stroke="#DF4118" strokeWidth={2} dot={{ r: 3, fill: '#DF4118', strokeWidth: 0 }} />
+                  <Line type="monotone" dataKey="bcvUsd" name="BCV USD" stroke="#CA8C73" strokeWidth={1.8} dot={showRateDots ? { r: 2.5, fill: '#CA8C73', strokeWidth: 0 } : false} activeDot={{ r: 4, fill: '#CA8C73', strokeWidth: 0 }} isAnimationActive={showRateDots} />
+                  <Line type="monotone" dataKey="bcvEur" name="BCV EUR" stroke="#BCBABB" strokeWidth={1.5} strokeDasharray="3 3" dot={false} isAnimationActive={showRateDots} />
+                  <Line type="monotone" dataKey="parallelUsd" name="Parallel / USDT" stroke="#DF4118" strokeWidth={2} dot={showRateDots ? { r: 3, fill: '#DF4118', strokeWidth: 0 } : false} activeDot={{ r: 4, fill: '#DF4118', strokeWidth: 0 }} isAnimationActive={showRateDots} />
                 </LineChart>
               </ResponsiveContainer>
             )}
@@ -530,9 +541,9 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
                 <YAxis stroke={GRID_STROKE} tick={AXIS_TICK} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Legend wrapperStyle={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem' }} />
-                <Line type="monotone" dataKey="bcvUsd" name="BCV USD" stroke="#CA8C73" strokeWidth={1.8} dot={{ r: 2.5, fill: '#CA8C73', strokeWidth: 0 }} />
-                <Line type="monotone" dataKey="bcvEur" name="BCV EUR" stroke="#BCBABB" strokeWidth={1.5} strokeDasharray="3 3" dot={false} />
-                <Line type="monotone" dataKey="parallelUsd" name="Parallel / USDT" stroke="#DF4118" strokeWidth={2} dot={{ r: 3, fill: '#DF4118', strokeWidth: 0 }} />
+                <Line type="monotone" dataKey="bcvUsd" name="BCV USD" stroke="#CA8C73" strokeWidth={1.8} dot={showRateDots ? { r: 2.5, fill: '#CA8C73', strokeWidth: 0 } : false} activeDot={{ r: 4, fill: '#CA8C73', strokeWidth: 0 }} isAnimationActive={showRateDots} />
+                <Line type="monotone" dataKey="bcvEur" name="BCV EUR" stroke="#BCBABB" strokeWidth={1.5} strokeDasharray="3 3" dot={false} isAnimationActive={showRateDots} />
+                <Line type="monotone" dataKey="parallelUsd" name="Parallel / USDT" stroke="#DF4118" strokeWidth={2} dot={showRateDots ? { r: 3, fill: '#DF4118', strokeWidth: 0 } : false} activeDot={{ r: 4, fill: '#DF4118', strokeWidth: 0 }} isAnimationActive={showRateDots} />
               </LineChart>
             </ResponsiveContainer>
           </div>

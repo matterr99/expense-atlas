@@ -73,21 +73,34 @@ const EMPTY_STATE = {
   liveRates: DEFAULT_LIVE_RATES,
 };
 
+function normalizeState(raw) {
+  const parsed = raw && typeof raw === 'object' ? raw : {};
+  return {
+    ...EMPTY_STATE,
+    ...parsed,
+    expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+    accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
+    trips: Array.isArray(parsed.trips) ? parsed.trips : [],
+    transfers: Array.isArray(parsed.transfers) ? parsed.transfers : [],
+    rateHistory: Array.isArray(parsed.rateHistory) ? parsed.rateHistory : [],
+    budgets: Array.isArray(parsed.budgets) ? parsed.budgets : [],
+    recurringBills: Array.isArray(parsed.recurringBills) ? parsed.recurringBills : [],
+    people: Array.isArray(parsed.people) && parsed.people.length ? parsed.people : EMPTY_STATE.people,
+    categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : EMPTY_STATE.categories,
+    liveRates: {
+      ...DEFAULT_LIVE_RATES,
+      ...(parsed.liveRates || {}),
+      fiatPerUsd: { ...DEFAULT_LIVE_RATES.fiatPerUsd, ...(parsed.liveRates?.fiatPerUsd || {}) },
+      cryptoUsd: { ...DEFAULT_LIVE_RATES.cryptoUsd, ...(parsed.liveRates?.cryptoUsd || {}) },
+    },
+  };
+}
+
 function loadInitialState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return EMPTY_STATE;
-    const parsed = JSON.parse(raw);
-    return {
-      ...EMPTY_STATE,
-      ...parsed,
-      liveRates: {
-        ...DEFAULT_LIVE_RATES,
-        ...(parsed.liveRates || {}),
-        fiatPerUsd: { ...DEFAULT_LIVE_RATES.fiatPerUsd, ...(parsed.liveRates?.fiatPerUsd || {}) },
-        cryptoUsd: { ...DEFAULT_LIVE_RATES.cryptoUsd, ...(parsed.liveRates?.cryptoUsd || {}) },
-      },
-    };
+    return normalizeState(JSON.parse(raw));
   } catch {
     return EMPTY_STATE;
   }
@@ -145,10 +158,11 @@ export default function App() {
     }
   }, [state]);
 
-  // Subtle 3D pointer tilt & specular highlight on cards (desktop pointers only, respects reduced-motion)
+  // Subtle 3D pointer tilt & specular highlight on KPI & hero cards only (desktop pointers, rAF-throttled)
   useEffect(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     let activeEl = null;
+    let rafId = 0;
 
     function resetEl(el) {
       if (!el) return;
@@ -158,26 +172,36 @@ export default function App() {
 
     function onPointerMove(e) {
       if (e.pointerType !== 'mouse') return;
-      const target = e.target?.closest?.('.kpi-card, .empty-hero, .card');
-      if (activeEl && activeEl !== target) resetEl(activeEl);
-      activeEl = target || null;
-      if (!activeEl) return;
+      const target = e.target?.closest?.('.kpi-card, .empty-hero');
+      const clientX = e.clientX;
+      const clientY = e.clientY;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        if (activeEl && activeEl !== target) resetEl(activeEl);
+        activeEl = target || null;
+        if (!activeEl) return;
 
-      const rect = activeEl.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const x = (e.clientX - rect.left) / rect.width;
-      const y = (e.clientY - rect.top) / rect.height;
-      const maxTilt = activeEl.classList.contains('kpi-card') ? 4.2 : 2.0;
-      const rx = ((0.5 - y) * maxTilt).toFixed(2);
-      const ry = ((x - 0.5) * maxTilt).toFixed(2);
+        const rect = activeEl.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const x = (clientX - rect.left) / rect.width;
+        const y = (clientY - rect.top) / rect.height;
+        const maxTilt = activeEl.classList.contains('kpi-card') ? 4.2 : 2.0;
+        const rx = ((0.5 - y) * maxTilt).toFixed(2);
+        const ry = ((x - 0.5) * maxTilt).toFixed(2);
 
-      activeEl.style.setProperty('--rx', `${rx}deg`);
-      activeEl.style.setProperty('--ry', `${ry}deg`);
-      activeEl.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
-      activeEl.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+        activeEl.style.setProperty('--rx', `${rx}deg`);
+        activeEl.style.setProperty('--ry', `${ry}deg`);
+        activeEl.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+        activeEl.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+      });
     }
 
     function onPointerOut() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       if (activeEl) {
         resetEl(activeEl);
         activeEl = null;
@@ -188,6 +212,7 @@ export default function App() {
     window.addEventListener('blur', onPointerOut);
     document.addEventListener('mouseleave', onPointerOut);
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('blur', onPointerOut);
       document.removeEventListener('mouseleave', onPointerOut);
@@ -396,9 +421,13 @@ export default function App() {
   function handleSaveRates(entry) {
     commitState((prev) => {
       const filtered = prev.rateHistory.filter((r) => r.date !== entry.date);
+      const nextHistory = [
+        ...filtered,
+        { date: entry.date, bcvUsd: entry.bcvUsd, bcvEur: entry.bcvEur, parallelUsd: entry.parallelUsd },
+      ].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
       return {
         ...prev,
-        rateHistory: [...filtered, { date: entry.date, bcvUsd: entry.bcvUsd, bcvEur: entry.bcvEur, parallelUsd: entry.parallelUsd }],
+        rateHistory: nextHistory,
         liveRates: {
           ...prev.liveRates,
           bcvUsd: entry.bcvUsd,
@@ -445,17 +474,30 @@ export default function App() {
     try {
       const result = await importFileToAtlas(file);
       if (result.kind === 'full') {
-        commitState({ ...EMPTY_STATE, ...result.state });
+        commitState(normalizeState(result.state));
       } else {
-        commitState((prev) => ({
-          ...prev,
-          expenses: [...(result.expenses || []), ...prev.expenses],
-          rateHistory: result.rateHistory?.length ? [...result.rateHistory, ...prev.rateHistory] : prev.rateHistory,
-          people: result.people?.length ? Array.from(new Set([...prev.people, ...result.people])) : prev.people,
-          categories: result.categories?.length
-            ? Array.from(new Set([...prev.categories, ...result.categories]))
-            : prev.categories,
-        }));
+        commitState((prev) => {
+          const mergedRatesMap = new Map();
+          for (const r of prev.rateHistory || []) {
+            if (r?.date) mergedRatesMap.set(r.date, r);
+          }
+          for (const r of result.rateHistory || []) {
+            if (r?.date) mergedRatesMap.set(r.date, r);
+          }
+          const nextRateHistory = Array.from(mergedRatesMap.values()).sort((a, b) =>
+            (a.date || '').localeCompare(b.date || '')
+          );
+
+          return {
+            ...prev,
+            expenses: [...(result.expenses || []), ...prev.expenses],
+            rateHistory: nextRateHistory,
+            people: result.people?.length ? Array.from(new Set([...prev.people, ...result.people])) : prev.people,
+            categories: result.categories?.length
+              ? Array.from(new Set([...prev.categories, ...result.categories]))
+              : prev.categories,
+          };
+        });
       }
       notify(`Imported ${file.name}!`);
     } catch (err) {

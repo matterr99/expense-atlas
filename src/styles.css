@@ -454,27 +454,9 @@ textarea {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 22px 24px;
-  backdrop-filter: blur(14px);
   position: relative;
-  transform-style: preserve-3d;
-  transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: border-color 0.22s ease, background 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+  transition: border-color 0.22s ease, background 0.22s ease, box-shadow 0.24s ease;
   animation: atlasRise3D 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.34s backwards;
-}
-
-.card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgba(202, 140, 115, 0.06), transparent 60%);
-  transition: opacity 0.25s ease;
-}
-
-.card:hover::before {
-  opacity: 1;
 }
 
 .card:hover {
@@ -787,6 +769,88 @@ tr:hover td {
   white-space: nowrap;
 }
 
+tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
+}
+
+.tx-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  font-size: 0.81rem;
+}
+
+.tx-table th {
+  padding: 10px 10px;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.tx-table td {
+  padding: 9px 10px;
+  overflow-wrap: anywhere;
+}
+
+.tx-table.tx-compact th {
+  padding: 9px 10px;
+}
+
+.tx-table.tx-compact td {
+  padding: 9px 10px;
+}
+
+.formula-chip {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.71rem;
+  color: var(--primary);
+  vertical-align: bottom;
+}
+
+.col-actions {
+  text-align: right;
+  white-space: nowrap;
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--bg-elev-solid);
+  border-left: 1px solid var(--border);
+}
+
+th.col-actions {
+  z-index: 3;
+  background: var(--bg-elev-solid);
+}
+
+tr:hover td.col-actions {
+  background: color-mix(in srgb, var(--bg-elev-solid) 90%, rgba(202, 140, 115, 0.25));
+}
+
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 /* ==========================================================================
    Progress Bar
    ========================================================================== */
@@ -951,6 +1015,16 @@ tr:hover td {
 .mobile-nav,
 .mobile-data-menu {
   display: none;
+}
+
+@media (max-width: 960px) {
+  .tx-table {
+    table-layout: auto;
+    min-width: 720px;
+  }
+  .tx-table.tx-compact {
+    min-width: 0;
+  }
 }
 
 @media (max-width: 1120px) {

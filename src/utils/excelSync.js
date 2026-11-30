@@ -109,6 +109,23 @@ export function exportAtlasToJson(state) {
   URL.revokeObjectURL(url);
 }
 
+function normalizeExcelDate(raw) {
+  if (!raw && raw !== 0) return getLocalTodayISO();
+  if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+    return raw.toISOString().slice(0, 10);
+  }
+  if (typeof raw === 'number' && raw > 20000 && raw < 80000) {
+    // Excel serial date (days since 1899-12-30)
+    const utcMs = Math.round((raw - 25569) * 86400 * 1000);
+    return new Date(utcMs).toISOString().slice(0, 10);
+  }
+  const s = String(raw).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](20\d{2})$/);
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  return getLocalTodayISO();
+}
+
 /**
  * Import either:
  *  - Expense Atlas JSON backup
@@ -165,23 +182,6 @@ export async function importFileToAtlas(file) {
     throw new Error('Unrecognized JSON format.');
   }
 
-function normalizeExcelDate(raw) {
-  if (!raw && raw !== 0) return getLocalTodayISO();
-  if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
-    return raw.toISOString().slice(0, 10);
-  }
-  if (typeof raw === 'number' && raw > 20000 && raw < 80000) {
-    // Excel serial date (days since 1899-12-30)
-    const utcMs = Math.round((raw - 25569) * 86400 * 1000);
-    return new Date(utcMs).toISOString().slice(0, 10);
-  }
-  const s = String(raw).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-  const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](20\d{2})$/);
-  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
-  return getLocalTodayISO();
-}
-
   // Excel (.xlsx / .xls)
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: 'array' });
@@ -211,9 +211,9 @@ function normalizeExcelDate(raw) {
           taxDeductible: String(r.TaxDeductible || '').toLowerCase() === 'yes',
         };
       }
-      // Legacy app-gastos Excel columns (Fecha, Motivo, Descripcion, Monto Bs, Monto $, Tasa, Persona)
+      // Legacy app-gastos Excel columns (Fecha, Motivo, Descripcion, Monto Bs., Monto $, Tasa del dia, Persona)
       const fecha = r.Fecha || r.FECHA || '';
-      const montoBs = r['Monto Bs'] || r['Monto (Bs)'] || r.Bs || '';
+      const montoBs = r['Monto Bs.'] || r['Monto Bs'] || r['Monto (Bs)'] || r.Bs || '';
       const montoUsd = r['Monto $'] || r['Monto ($)'] || r.USD || '';
       if (!fecha && !montoBs && !montoUsd) return null;
       const hasBs = String(montoBs).trim() !== '';
@@ -225,7 +225,7 @@ function normalizeExcelDate(raw) {
         amountExpr: hasBs ? String(montoBs) : String(montoUsd || '0'),
         currency: hasBs ? 'VES' : 'USD',
         rateType: hasBs ? 'custom' : 'live',
-        customRate: Number(r.Tasa || r.TASA || 0) || '',
+        customRate: Number(r.Tasa || r.TASA || r['Tasa del dia'] || r['Tasa del día'] || 0) || '',
         accountId: '',
         person: String(r.Persona || r.PERSONA || 'Home / General'),
         tripId: '',

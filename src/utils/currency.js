@@ -67,13 +67,36 @@ export function getLocalTodayISO() {
   return `${y}-${m}-${d}`;
 }
 
+const sortedRateCache = new WeakMap();
+
+function getSortedRates(rateHistory) {
+  let sorted = sortedRateCache.get(rateHistory);
+  if (!sorted) {
+    sorted = [...rateHistory].sort((a, b) => ((a.date || '') < (b.date || '') ? -1 : (a.date || '') > (b.date || '') ? 1 : 0));
+    sortedRateCache.set(rateHistory, sorted);
+  }
+  return sorted;
+}
+
 /**
- * Find the closest historical rate entry on or before the given ISO date.
+ * Find the closest historical rate entry on or before the given ISO date via O(log M) binary search.
  */
 export function getRatesForDate(dateStr, rateHistory = [], liveRates = DEFAULT_LIVE_RATES) {
   if (rateHistory && rateHistory.length > 0 && dateStr) {
-    const sorted = [...rateHistory].sort((a, b) => (a.date > b.date ? -1 : 1));
-    const match = sorted.find((r) => r.date <= dateStr) || sorted[sorted.length - 1];
+    const sorted = getSortedRates(rateHistory);
+    let lo = 0;
+    let hi = sorted.length - 1;
+    let matchIdx = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if ((sorted[mid].date || '') <= dateStr) {
+        matchIdx = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    const match = matchIdx >= 0 ? sorted[matchIdx] : sorted[0];
     if (match) {
       return {
         bcvUsd: Number(match.bcvUsd) || liveRates.bcvUsd,

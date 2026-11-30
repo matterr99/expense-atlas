@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Scale, Plus, Calculator, ShieldAlert, CheckCircle2 } from 'lucide-react';
 import {
   computeExpenseValues,
@@ -54,6 +54,12 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
   const [customRatePct, setCustomRatePct] = useState('15');
   const [vzlaRatePct, setVzlaRatePct] = useState('12');
   const [igtfAmount, setIgtfAmount] = useState('100');
+
+  useEffect(() => {
+    if (yearFilter !== 'ALL' && !years.includes(yearFilter)) {
+      setYearFilter(years[0] || 'ALL');
+    }
+  }, [years, yearFilter]);
 
   const toDisp = (usd) => convertFromUsd(usd, displayCurrency, liveRates);
 
@@ -137,7 +143,7 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
       effectivePct,
       paidPct,
       bracketBreakdown,
-      taxRecords: taxRecords.sort((a, b) => (a.date > b.date ? -1 : 1)),
+      taxRecords: taxRecords.sort((a, b) => ((a.date || '') > (b.date || '') ? -1 : (a.date || '') < (b.date || '') ? 1 : 0)),
     };
   }, [expenses, rateHistory, liveRates, yearFilter, preset, customRatePct, vzlaRatePct, displayCurrency]);
 
@@ -367,7 +373,14 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
           </p>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="tx-table tx-compact">
+              <colgroup>
+                <col style={{ width: '96px' }} />
+                <col style={{ width: '108px' }} />
+                <col style={{ width: '18%' }} />
+                <col />
+                <col style={{ width: '120px' }} />
+              </colgroup>
               <thead>
                 <tr>
                   <th>{t('date')}</th>

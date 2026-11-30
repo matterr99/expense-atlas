@@ -1,5 +1,13 @@
-import React, { useMemo, useState } from 'react';
-import { Search, Pencil, Trash2, Plus, Calculator } from 'lucide-react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import {
+  Search,
+  Pencil,
+  Trash2,
+  Plus,
+  Calculator,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
 import {
   computeExpenseValues,
   convertFromUsd,
@@ -18,11 +26,17 @@ export default function ExpenseTable({
   const { expenses, accounts, trips, people, rateHistory, liveRates } = state;
 
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [typeFilter, setTypeFilter] = useState('ALL'); // 'ALL' | 'expense' | 'income'
   const [monthFilter, setMonthFilter] = useState('ALL');
   const [personFilter, setPersonFilter] = useState('ALL');
   const [currencyFilter, setCurrencyFilter] = useState('ALL');
   const [scopeFilter, setScopeFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState('50'); // '25' | '50' | '100' | 'ALL'
+
+  const accountMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  const tripMap = useMemo(() => new Map(trips.map((tr) => [tr.id, tr])), [trips]);
 
   const months = useMemo(() => {
     const set = new Set(expenses.map((e) => (e.date || '').slice(0, 7)).filter(Boolean));
@@ -34,8 +48,8 @@ export default function ExpenseTable({
     return Array.from(set).sort();
   }, [expenses]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+  const computedRows = useMemo(() => {
+    const q = deferredSearch.trim().toLowerCase();
     return expenses
       .filter((e) => {
         const txType = e.type === 'income' ? 'income' : 'expense';
@@ -51,26 +65,68 @@ export default function ExpenseTable({
         }
         return true;
       })
-      .sort((a, b) => (a.date > b.date ? -1 : a.date < b.date ? 1 : 0));
-  }, [expenses, search, typeFilter, monthFilter, personFilter, currencyFilter, scopeFilter]);
+      .sort((a, b) => {
+        const da = a.date || '';
+        const db = b.date || '';
+        return da > db ? -1 : da < db ? 1 : 0;
+      })
+      .map((exp) => ({
+        exp,
+        calc: computeExpenseValues(exp, rateHistory, liveRates),
+        acc: exp.accountId ? accountMap.get(exp.accountId) || null : null,
+        tr: exp.tripId ? tripMap.get(exp.tripId) || null : null,
+        hasFormula: isFormulaString(exp.amountExpr),
+      }));
+  }, [
+    expenses,
+    deferredSearch,
+    typeFilter,
+    monthFilter,
+    personFilter,
+    currencyFilter,
+    scopeFilter,
+    rateHistory,
+    liveRates,
+    accountMap,
+    tripMap,
+  ]);
 
   const totals = useMemo(() => {
     let officialUsd = 0;
     let realUsd = 0;
     let incomeUsd = 0;
-    filtered.forEach((e) => {
-      const c = computeExpenseValues(e, rateHistory, liveRates);
-      if (e.type === 'income') {
-        incomeUsd += c.officialUsd;
+    for (const { exp, calc } of computedRows) {
+      if (exp.type === 'income') {
+        incomeUsd += calc.officialUsd;
       } else {
-        officialUsd += c.officialUsd;
-        realUsd += c.realUsd;
+        officialUsd += calc.officialUsd;
+        realUsd += calc.realUsd;
       }
-    });
+    }
     return { officialUsd, realUsd, incomeUsd, netUsd: incomeUsd - officialUsd, brechaUsd: officialUsd - realUsd };
-  }, [filtered, rateHistory, liveRates]);
+  }, [computedRows]);
+
+  const showAccountCol = accounts.length > 0 || computedRows.some((r) => Boolean(r.acc));
+
+  // Reset to page 1 when filters or page size change
+  useEffect(() => {
+    setPage(1);
+  }, [deferredSearch, typeFilter, monthFilter, personFilter, currencyFilter, scopeFilter, pageSize]);
+
+  const pageSizeNum = pageSize === 'ALL' ? Math.max(1, computedRows.length) : Number(pageSize) || 50;
+  const totalPages = Math.max(1, Math.ceil(computedRows.length / pageSizeNum));
+  const safePage = Math.min(page, totalPages);
+
+  useEffect(() => {
+    if (page !== safePage) setPage(safePage);
+  }, [page, safePage]);
+
+  const startIdx = pageSize === 'ALL' ? 0 : (safePage - 1) * pageSizeNum;
+  const endIdx = pageSize === 'ALL' ? computedRows.length : Math.min(computedRows.length, startIdx + pageSizeNum);
+  const visibleRows = computedRows.slice(startIdx, endIdx);
 
   const toDisp = (usd) => convertFromUsd(usd, displayCurrency, liveRates);
+  const colCount = showAccountCol ? 9 : 8;
 
   return (
     <div>
@@ -154,7 +210,7 @@ export default function ExpenseTable({
           }}
         >
           <span>
-            {t('totalFiltered')}: <strong>{filtered.length}</strong>
+            {t('totalFiltered')}: <strong>{computedRows.length}</strong>
           </span>
           {totals.incomeUsd > 0 && (
             <span style={{ color: 'var(--accent)' }}>
@@ -166,7 +222,10 @@ export default function ExpenseTable({
           </span>
           {totals.incomeUsd > 0 && (
             <span>
-              {t('netCashFlow')}: <strong style={{ color: totals.netUsd >= 0 ? 'var(--accent)' : 'var(--danger)' }}>{totals.netUsd >= 0 ? '+' : ''}{formatMoney(toDisp(totals.netUsd), displayCurrency)}</strong>
+              {t('netCashFlow')}:{' '}
+              <strong style={{ color: totals.netUsd >= 0 ? 'var(--accent)' : 'var(--danger)' }}>
+                {totals.netUsd >= 0 ? '+' : ''}{formatMoney(toDisp(totals.netUsd), displayCurrency)}
+              </strong>
             </span>
           )}
           <span>
@@ -183,101 +242,175 @@ export default function ExpenseTable({
       {/* Table */}
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-wrap" style={{ border: 'none' }}>
-          <table>
+          <table className="tx-table">
+            <colgroup>
+              <col style={{ width: '94px' }} />
+              <col style={{ width: '13%' }} />
+              <col />
+              <col style={{ width: '11%' }} />
+              {showAccountCol && <col style={{ width: '11%' }} />}
+              <col style={{ width: '136px' }} />
+              <col style={{ width: '96px' }} />
+              <col style={{ width: '96px' }} />
+              <col style={{ width: '84px' }} />
+            </colgroup>
             <thead>
               <tr>
                 <th>{t('date')}</th>
                 <th>{t('category')}</th>
                 <th>{t('description')}</th>
                 <th>{t('person')}</th>
-                <th>{t('account')}</th>
-                <th className="num">{t('amount')}</th>
-                <th className="num">{t('officialEquiv')} ({displayCurrency})</th>
-                <th className="num">{t('realEquiv')} ({displayCurrency})</th>
-                <th style={{ textAlign: 'right' }}>{t('actions')}</th>
+                {showAccountCol && <th>{t('account')}</th>}
+                <th className="num">{t('amount').split(' (')[0]}</th>
+                <th className="num" title={t('officialEquiv')}>{t('officialShort')} ({displayCurrency})</th>
+                <th className="num" title={t('realEquiv')}>{t('realShort')} ({displayCurrency})</th>
+                <th className="col-actions">{t('actions')}</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {visibleRows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
+                  <td colSpan={colCount} style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
                     {t('noExpensesYet')}
                   </td>
                 </tr>
               ) : (
-                filtered.map((exp) => {
-                  const calc = computeExpenseValues(exp, rateHistory, liveRates);
-                  const acc = accounts.find((a) => a.id === exp.accountId);
-                  const tr = trips.find((x) => x.id === exp.tripId);
-                  const hasFormula = isFormulaString(exp.amountExpr);
-                  return (
-                    <tr key={exp.id}>
-                      <td style={{ whiteSpace: 'nowrap' }}>{exp.date}</td>
-                      <td>
+                visibleRows.map(({ exp, calc, acc, tr, hasFormula }) => (
+                  <tr key={exp.id}>
+                    <td style={{ whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', fontSize: '0.77rem' }}>
+                      {exp.date}
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                         <span className={`badge ${exp.type === 'income' ? 'badge-success' : 'badge-primary'}`}>
                           {exp.type === 'income' ? '+ ' : ''}{exp.category}
                         </span>
                         {exp.taxDeductible && (
-                          <span className="badge badge-warning" style={{ marginLeft: 4 }}>TAX</span>
+                          <span className="badge badge-warning">TAX</span>
                         )}
                         {tr && (
-                          <span className="badge badge-success" style={{ marginLeft: 4 }}>
+                          <span className="badge badge-success">
                             {tr.emoji || '✈️'} {tr.name}
                           </span>
                         )}
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: 500 }}>{exp.description || '—'}</div>
-                        {exp.currency === 'VES' && (
-                          <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-                            {exp.rateType === 'bcvEur'
-                              ? 'BCV EUR'
-                              : exp.rateType === 'parallel'
-                              ? 'Parallel'
-                              : exp.rateType === 'custom'
-                              ? 'Custom'
-                              : 'BCV USD'}{' '}
-                            @ {Number(calc.appliedRate || 0).toFixed(2)}
-                          </div>
-                        )}
-                      </td>
-                      <td>{exp.person || 'Home / General'}</td>
-                      <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                      </div>
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 500, lineHeight: 1.3 }}>{exp.description || '—'}</div>
+                      {exp.currency === 'VES' && (
+                        <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                          {exp.rateType === 'bcvEur'
+                            ? 'BCV EUR'
+                            : exp.rateType === 'parallel'
+                            ? 'Parallel'
+                            : exp.rateType === 'custom'
+                            ? 'Custom'
+                            : 'BCV USD'}{' '}
+                          @ {Number(calc.appliedRate || 0).toFixed(2)}
+                        </div>
+                      )}
+                    </td>
+                    <td style={{ fontSize: '0.8rem' }}>{exp.person || 'Home / General'}</td>
+                    {showAccountCol && (
+                      <td style={{ color: 'var(--text-muted)', fontSize: '0.79rem' }}>
                         {acc ? acc.name : '—'}
                       </td>
-                      <td className="num">
-                        <div style={{ fontWeight: 700, color: exp.type === 'income' ? 'var(--accent)' : 'var(--text)' }}>
-                          {exp.type === 'income' ? '+' : ''}{formatMoney(calc.numericAmount, exp.currency)}
+                    )}
+                    <td className="num">
+                      <div style={{ fontWeight: 700, color: exp.type === 'income' ? 'var(--accent)' : 'var(--text)' }}>
+                        {exp.type === 'income' ? '+' : ''}{formatMoney(calc.numericAmount, exp.currency)}
+                      </div>
+                      {hasFormula && (
+                        <div className="formula-chip" title={exp.amountExpr}>
+                          <Calculator size={10} style={{ flexShrink: 0 }} />
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{exp.amountExpr}</span>
                         </div>
-                        {hasFormula && (
-                          <div style={{ fontSize: '0.72rem', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                            <Calculator size={10} /> {exp.amountExpr}
-                          </div>
-                        )}
-                      </td>
-                      <td className="num" style={{ fontWeight: 700 }}>
-                        {formatMoney(toDisp(calc.officialUsd), displayCurrency)}
-                      </td>
-                      <td className="num">
-                        <span style={{ color: exp.currency === 'VES' ? 'var(--success)' : 'var(--text-muted)', fontWeight: 600 }}>
-                          {formatMoney(toDisp(calc.realUsd), displayCurrency)}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <button className="btn btn-sm btn-icon" onClick={() => onEdit(exp)} title="Edit" style={{ marginRight: 4 }}>
-                          <Pencil size={14} />
-                        </button>
-                        <button className="btn btn-sm btn-icon btn-danger" onClick={() => onDelete(exp.id)} title="Delete">
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
+                      )}
+                    </td>
+                    <td className="num" style={{ fontWeight: 700 }}>
+                      {formatMoney(toDisp(calc.officialUsd), displayCurrency)}
+                    </td>
+                    <td className="num">
+                      <span style={{ color: exp.currency === 'VES' ? 'var(--success)' : 'var(--text-muted)', fontWeight: 600 }}>
+                        {formatMoney(toDisp(calc.realUsd), displayCurrency)}
+                      </span>
+                    </td>
+                    <td className="col-actions">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-icon"
+                        onClick={() => onEdit(exp)}
+                        title="Edit"
+                        aria-label="Edit transaction"
+                        style={{ marginRight: 4 }}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-icon btn-danger"
+                        onClick={() => onDelete(exp.id)}
+                        title="Delete"
+                        aria-label="Delete transaction"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Bar */}
+        {computedRows.length > 0 && (
+          <div className="pagination-bar">
+            <span>
+              {t('showingRows')} <strong>{startIdx + 1}–{endIdx}</strong> / <strong>{computedRows.length}</strong>
+            </span>
+            <div className="pagination-controls">
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span>{t('rowsPerPage')}:</span>
+                <select
+                  className="select"
+                  style={{ width: 'auto', padding: '4px 8px', fontSize: '0.78rem' }}
+                  value={pageSize}
+                  onChange={(e) => setPageSize(e.target.value)}
+                >
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                  <option value="ALL">{t('allRows')}</option>
+                </select>
+              </label>
+
+              {pageSize !== 'ALL' && totalPages > 1 && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft size={14} /> {t('prevPage')}
+                  </button>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}>
+                    {safePage} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    {t('nextPage')} <ChevronRight size={14} />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

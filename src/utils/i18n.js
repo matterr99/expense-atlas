@@ -112,8 +112,15 @@ export const TRANSLATIONS = {
     homeOnly: 'Home / Regular Only',
     totalFiltered: 'Filtered Total',
     officialEquiv: 'Official / Applied',
+    officialShort: 'Official',
     realEquiv: 'Real (Parallel)',
+    realShort: 'Real (Par)',
     actions: 'Actions',
+    showingRows: 'Showing',
+    rowsPerPage: 'Rows',
+    prevPage: 'Prev',
+    nextPage: 'Next',
+    allRows: 'All',
     noExpensesYet: 'No expenses match your current filters.',
 
     // Wallets
@@ -302,8 +309,15 @@ export const TRANSLATIONS = {
     homeOnly: 'Solo Casa / Regular',
     totalFiltered: 'Total Filtrado',
     officialEquiv: 'Oficial / Aplicada',
+    officialShort: 'Oficial',
     realEquiv: 'Real (Paralelo)',
+    realShort: 'Real (Par)',
     actions: 'Acciones',
+    showingRows: 'Mostrando',
+    rowsPerPage: 'Filas',
+    prevPage: 'Anterior',
+    nextPage: 'Siguiente',
+    allRows: 'Todas',
     noExpensesYet: 'No hay gastos que coincidan con los filtros.',
 
     // Wallets

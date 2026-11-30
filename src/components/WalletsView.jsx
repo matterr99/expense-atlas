@@ -317,17 +317,17 @@ export default function WalletsView({
                   gap: 8,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
                     {renderIcon(acc.type)}
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{acc.name}</div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.92rem', overflowWrap: 'anywhere' }}>{acc.name}</div>
                       <span className="badge">{meta.flag} {acc.currency}</span>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    <button className="btn btn-sm btn-icon" onClick={() => openEditAccount(acc)}><Pencil size={13} /></button>
-                    <button className="btn btn-sm btn-icon btn-danger" onClick={() => onDeleteAccount(acc.id)}><Trash2 size={13} /></button>
+                  <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                    <button className="btn btn-sm btn-icon" onClick={() => openEditAccount(acc)} title="Edit" aria-label="Edit account"><Pencil size={13} /></button>
+                    <button className="btn btn-sm btn-icon btn-danger" onClick={() => onDeleteAccount(acc.id)} title="Delete" aria-label="Delete account"><Trash2 size={13} /></button>
                   </div>
                 </div>
                 <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 700, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', color: 'var(--text)' }}>

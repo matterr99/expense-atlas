@@ -96,7 +96,19 @@ export default function ExpenseModal({
     }
   }, [open, initialExpense]);
 
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e) {
+      if (e.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
+
+  const personOptions =
+    form.person && !people.includes(form.person) ? [form.person, ...people] : people;
 
   const dayRates = getRatesForDate(form.date, rateHistory, liveRates);
   const previewCalc = computeExpenseValues(
@@ -396,7 +408,7 @@ export default function ExpenseModal({
                   }));
                 }}
               >
-                {people.map((p) => (
+                {personOptions.map((p) => (
                   <option key={p} value={p}>
                     {p}
                   </option>
