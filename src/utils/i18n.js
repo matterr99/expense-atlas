@@ -3,7 +3,7 @@ export const TRANSLATIONS = {
     appName: 'Expense Atlas',
     appSubtitle: 'Multi-Currency · Crypto · Travel',
     navDashboard: 'Dashboard',
-    navExpenses: 'Expenses',
+    navExpenses: 'Transactions',
     navTrips: 'Trips',
     navWallets: 'Wallets & Crypto',
     navRates: 'Rates & Bills',
@@ -45,14 +45,14 @@ export const TRANSLATIONS = {
     undo: 'Undo',
     refreshRates: 'Live Rates',
     updatingRates: 'Updating...',
-    quickAdd: 'Add Expense',
+    quickAdd: 'Add Transaction',
 
     // Empty state
     emptyTitle: 'Welcome to Expense Atlas',
     emptySubtitle:
       'Track everyday expenses, Venezuela BCV vs. Parallel exchange rates, bank & crypto wallets (USDT, BTC, ETH, XRP), and travel budgets like Spain — all privately in your browser.',
     emptyLoadDemo: 'Load Demo Data (Try It Out)',
-    emptyStartBlank: 'Add Your First Expense',
+    emptyStartBlank: 'Add First Transaction',
     emptyImportExisting: 'Import Excel / JSON',
     emptyPrivacyNote: '100% client-side & private. Your data stays in your browser (localStorage) and is never sent to a server.',
 
@@ -84,9 +84,9 @@ export const TRANSLATIONS = {
     bcvCostLabel: 'At BCV Rate',
     parallelCostLabel: 'Real (Parallel/USDT)',
 
-    // Expenses
-    addExpenseTitle: 'New Expense',
-    editExpenseTitle: 'Edit Expense',
+    // Expenses & Transactions
+    addExpenseTitle: 'New Transaction',
+    editExpenseTitle: 'Edit Transaction',
     date: 'Date',
     category: 'Category',
     description: 'Description',
@@ -95,12 +95,14 @@ export const TRANSLATIONS = {
     rateType: 'Exchange Rate Type',
     customRate: 'Rate (Bs/$ or to USD)',
     account: 'Account / Wallet',
+    noAccountChange: '— No account update —',
     person: 'Person',
     trip: 'Trip (Optional)',
     noTrip: 'Home / Regular',
     split5050: 'Split 50/50 with another person',
     splitWith: 'Split with',
-    saveExpense: 'Save Expense',
+    saveExpense: 'Save Transaction',
+    saveAccount: 'Save Account',
     cancel: 'Cancel',
     searchPlaceholder: 'Search description, category, notes...',
     allMonths: 'All Months',
@@ -191,7 +193,7 @@ export const TRANSLATIONS = {
     appName: 'Expense Atlas',
     appSubtitle: 'Multimoneda · Cripto · Viajes',
     navDashboard: 'Resumen',
-    navExpenses: 'Gastos',
+    navExpenses: 'Movimientos',
     navTrips: 'Viajes',
     navWallets: 'Cuentas y Cripto',
     navRates: 'Tasas y Fijos',
@@ -233,14 +235,14 @@ export const TRANSLATIONS = {
     undo: 'Deshacer',
     refreshRates: 'Tasas en Vivo',
     updatingRates: 'Actualizando...',
-    quickAdd: 'Nuevo Gasto',
+    quickAdd: 'Nuevo Movimiento',
 
     // Empty state
     emptyTitle: 'Bienvenido a Expense Atlas',
     emptySubtitle:
       'Controla tus gastos diarios, tasas de Venezuela (BCV vs. Paralelo/USDT), cuentas bancarias y cripto (USDT, BTC, ETH, XRP), y presupuestos de viaje como España — 100% privado en tu navegador.',
     emptyLoadDemo: 'Cargar Datos de Prueba (Demo)',
-    emptyStartBlank: 'Registrar Primer Gasto',
+    emptyStartBlank: 'Registrar Primer Movimiento',
     emptyImportExisting: 'Importar Excel / JSON',
     emptyPrivacyNote: '100% local y privado. Tus datos se guardan solo en tu navegador (localStorage) y nunca se suben a un servidor.',
 
@@ -272,9 +274,9 @@ export const TRANSLATIONS = {
     bcvCostLabel: 'A Tasa BCV',
     parallelCostLabel: 'Real (Paralelo/USDT)',
 
-    // Expenses
-    addExpenseTitle: 'Nuevo Gasto',
-    editExpenseTitle: 'Editar Gasto',
+    // Expenses & Transactions
+    addExpenseTitle: 'Nuevo Movimiento',
+    editExpenseTitle: 'Editar Movimiento',
     date: 'Fecha',
     category: 'Categoría / Motivo',
     description: 'Descripción',
@@ -283,12 +285,14 @@ export const TRANSLATIONS = {
     rateType: 'Tipo de Tasa',
     customRate: 'Tasa (Bs/$ o a USD)',
     account: 'Cuenta / Billetera',
+    noAccountChange: '— Sin afectar cuenta —',
     person: 'Persona',
     trip: 'Viaje (Opcional)',
     noTrip: 'Casa / Regular',
     split5050: 'Dividir 50/50 con otra persona',
     splitWith: 'Dividir con',
-    saveExpense: 'Guardar Gasto',
+    saveExpense: 'Guardar Movimiento',
+    saveAccount: 'Guardar Cuenta',
     cancel: 'Cancelar',
     searchPlaceholder: 'Buscar descripción, categoría, notas...',
     allMonths: 'Todos los Meses',

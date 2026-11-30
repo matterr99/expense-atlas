@@ -295,7 +295,7 @@ export default function WalletsView({
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
               <button type="button" className="btn btn-sm" onClick={() => setShowAccForm(false)}>{t('cancel')}</button>
-              <button type="submit" className="btn btn-primary btn-sm">{t('saveExpense').replace('Expense', 'Account').replace('Gasto', 'Cuenta')}</button>
+              <button type="submit" className="btn btn-primary btn-sm">{t('saveAccount')}</button>
             </div>
           </form>
         )}

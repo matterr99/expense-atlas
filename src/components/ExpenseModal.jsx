@@ -86,7 +86,7 @@ export default function ExpenseModal({
         currency: 'VES',
         rateType: 'bcvUsd',
         customRate: '',
-        accountId: accounts.find((a) => a.currency === 'VES')?.id || accounts[0]?.id || '',
+        accountId: accounts.find((a) => a.currency === 'VES')?.id || '',
         person: people[0] || 'Home / General',
         tripId: '',
         taxDeductible: false,
@@ -254,17 +254,19 @@ export default function ExpenseModal({
               />
             </div>
 
-            <div className="field">
-              <label>{t('trip')}</label>
-              <select className="select" value={form.tripId} onChange={(e) => handleTripChange(e.target.value)}>
-                <option value="">{t('noTrip')}</option>
-                {trips.map((tr) => (
-                  <option key={tr.id} value={tr.id}>
-                    {tr.emoji || '✈️'} {tr.name} ({tr.currency})
-                  </option>
-                ))}
-              </select>
-            </div>
+            {form.type === 'expense' && (
+              <div className="field">
+                <label>{t('trip')}</label>
+                <select className="select" value={form.tripId} onChange={(e) => handleTripChange(e.target.value)}>
+                  <option value="">{t('noTrip')}</option>
+                  {trips.map((tr) => (
+                    <option key={tr.id} value={tr.id}>
+                      {tr.emoji || '✈️'} {tr.name} ({tr.currency})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="field">
               <label>{t('currency')}</label>
@@ -357,7 +359,7 @@ export default function ExpenseModal({
                 value={form.accountId}
                 onChange={(e) => setForm({ ...form, accountId: e.target.value })}
               >
-                <option value="">— No account deduction —</option>
+                <option value="">{t('noAccountChange')}</option>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name} ({formatMoney(a.balance, a.currency)})
