@@ -115,10 +115,11 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
     };
   }, [accounts, liveRates, displayCurrency]);
 
-  // 2. Monthly spend, brecha impact, trends, categories, people
+  // 2. Monthly spend, income, cash flow, brecha impact, trends, categories, people
   const analytics = useMemo(() => {
     let monthOfficialUsd = 0;
     let monthRealUsd = 0;
+    let monthIncomeUsd = 0;
     const byMonth = {};
     const byCategory = {};
     const byPerson = {};
@@ -127,8 +128,16 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
     scopedExpenses.forEach((e) => {
       const calc = computeExpenseValues(e, rateHistory, liveRates);
       const m = (e.date || '').slice(0, 7) || 'Unknown';
+      const isIncome = e.type === 'income';
 
-      if (!byMonth[m]) byMonth[m] = { month: m, officialUsd: 0, realUsd: 0 };
+      if (!byMonth[m]) byMonth[m] = { month: m, officialUsd: 0, realUsd: 0, incomeUsd: 0 };
+
+      if (isIncome) {
+        byMonth[m].incomeUsd += calc.officialUsd;
+        if (m === activeMonth) monthIncomeUsd += calc.officialUsd;
+        return;
+      }
+
       byMonth[m].officialUsd += calc.officialUsd;
       byMonth[m].realUsd += calc.realUsd;
 
@@ -154,6 +163,7 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
       .sort((a, b) => a.month.localeCompare(b.month))
       .map((row) => ({
         month: row.month,
+        income: Number(toDisp(row.incomeUsd).toFixed(2)),
         official: Number(toDisp(row.officialUsd).toFixed(2)),
         real: Number(toDisp(row.realUsd).toFixed(2)),
       }));
@@ -175,10 +185,10 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
       .map(([name, usd]) => ({ name, value: Number(toDisp(usd).toFixed(2)) }))
       .sort((a, b) => b.value - a.value);
 
-    // Budget vs Actual for activeMonth
+    // Budget vs Actual for activeMonth (expenses only)
     const monthCatActual = {};
     scopedExpenses
-      .filter((e) => (e.date || '').slice(0, 7) === activeMonth)
+      .filter((e) => e.type !== 'income' && (e.date || '').slice(0, 7) === activeMonth)
       .forEach((e) => {
         const calc = computeExpenseValues(e, rateHistory, liveRates);
         const cat = e.category || 'Other';
@@ -194,6 +204,8 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
     return {
       monthOfficialUsd,
       monthRealUsd,
+      monthIncomeUsd,
+      monthNetUsd: monthIncomeUsd - monthOfficialUsd,
       monthBrechaUsd: monthOfficialUsd - monthRealUsd,
       monthlyTrend,
       brechaSeries,
@@ -258,6 +270,7 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
           <span className="badge">ETH ${Number(liveRates.cryptoUsd?.ETH || 0).toLocaleString()}</span>
           <span className="badge badge-primary">XRP ${Number(liveRates.cryptoUsd?.XRP || 0).toFixed(2)}</span>
           <span className="badge">1 USD = {Number(liveRates.fiatPerUsd?.EUR || 0.92).toFixed(3)} EUR</span>
+          <span className="badge">1 USD = {Number(liveRates.fiatPerUsd?.BRL || 5.85).toFixed(2)} BRL</span>
         </div>
       </div>
 
@@ -282,6 +295,11 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
           </div>
           <div className="kpi-value">{formatMoney(toDisp(analytics.monthOfficialUsd), displayCurrency)}</div>
           <div className="kpi-sub">
+            {analytics.monthIncomeUsd > 0 && (
+              <span className="badge badge-success">
+                {t('typeIncome')}: +{formatMoney(toDisp(analytics.monthIncomeUsd), displayCurrency, true)}
+              </span>
+            )}
             <span>{t('realParallelCost')}: <strong>{formatMoney(toDisp(analytics.monthRealUsd), displayCurrency)}</strong></span>
           </div>
         </div>
@@ -347,6 +365,7 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
                 <YAxis stroke={GRID_STROKE} tick={AXIS_TICK} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Legend wrapperStyle={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem' }} />
+                <Area type="monotone" dataKey="income" name={t('typeIncome')} stroke="#E59F71" fill="url(#gradReal)" strokeWidth={1.8} strokeDasharray="4 3" dot={{ r: 2.5, fill: '#E59F71', strokeWidth: 0 }} />
                 <Area type="monotone" dataKey="official" name={t('officialEquiv')} stroke="#DF4118" fill="url(#gradOfficial)" strokeWidth={1.8} dot={{ r: 2.5, fill: '#DF4118', strokeWidth: 0 }} activeDot={{ r: 5, fill: '#DF4118', stroke: '#070606', strokeWidth: 2 }} />
                 <Area type="monotone" dataKey="real" name={t('realEquiv')} stroke="#CA8C73" fill="url(#gradReal)" strokeWidth={1.8} dot={{ r: 2.5, fill: '#CA8C73', strokeWidth: 0 }} activeDot={{ r: 5, fill: '#CA8C73', stroke: '#070606', strokeWidth: 2 }} />
               </AreaChart>

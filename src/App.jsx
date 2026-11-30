@@ -17,6 +17,7 @@ import {
   Undo2,
   Sparkles,
   Trash2,
+  Scale,
 } from 'lucide-react';
 import Dashboard from './components/Dashboard';
 import ExpenseTable from './components/ExpenseTable';
@@ -26,6 +27,7 @@ import WalletsView from './components/WalletsView';
 import RatesAndBillsView from './components/RatesAndBillsView';
 import OcrScannerView from './components/OcrScannerView';
 import MobileSenderView from './components/MobileSenderView';
+import TaxesView from './components/TaxesView';
 import { createTranslator } from './utils/i18n';
 import {
   DEFAULT_LIVE_RATES,
@@ -202,9 +204,17 @@ export default function App() {
   function getExpenseDeductionInAccountCurrency(exp, acc, rateHistory, liveRates) {
     const amt = evaluateMathExpression(exp.amountExpr);
     if (!amt) return 0;
-    if (acc.currency === exp.currency) return amt;
-    const calc = computeExpenseValues(exp, rateHistory, liveRates);
-    return convertUsdToAsset(calc.officialUsd, acc.currency, liveRates, 'bcv');
+    const raw =
+      acc.currency === exp.currency
+        ? amt
+        : convertUsdToAsset(
+            computeExpenseValues(exp, rateHistory, liveRates).officialUsd,
+            acc.currency,
+            liveRates,
+            'bcv'
+          );
+    // Income adds to account balance (negative deduction); Expense deducts (positive deduction)
+    return exp.type === 'income' ? -raw : raw;
   }
 
   function handleUndo() {
@@ -388,12 +398,17 @@ export default function App() {
       const filtered = prev.rateHistory.filter((r) => r.date !== entry.date);
       return {
         ...prev,
-        rateHistory: [...filtered, entry],
+        rateHistory: [...filtered, { date: entry.date, bcvUsd: entry.bcvUsd, bcvEur: entry.bcvEur, parallelUsd: entry.parallelUsd }],
         liveRates: {
           ...prev.liveRates,
           bcvUsd: entry.bcvUsd,
           bcvEur: entry.bcvEur,
           parallelUsd: entry.parallelUsd,
+          fiatPerUsd: {
+            ...prev.liveRates.fiatPerUsd,
+            ...(entry.eurPerUsd ? { EUR: entry.eurPerUsd } : {}),
+            ...(entry.brlPerUsd ? { BRL: entry.brlPerUsd } : {}),
+          },
         },
       };
     });
@@ -458,6 +473,7 @@ export default function App() {
     { id: 'trips', label: t('navTrips'), icon: Plane },
     { id: 'wallets', label: t('navWallets'), icon: Wallet },
     { id: 'rates', label: t('navRates'), icon: ArrowLeftRight },
+    { id: 'taxes', label: t('navTaxes'), icon: Scale },
     { id: 'scanner', label: t('navScanner'), icon: Camera },
   ];
 
@@ -524,13 +540,13 @@ export default function App() {
         <header className="topbar">
           <div className="topbar-left">
             <div className="pill-group" title={t('displayIn')}>
-              {['USD', 'EUR', 'VES'].map((cur) => (
+              {['USD', 'EUR', 'VES', 'BRL'].map((cur) => (
                 <button
                   key={cur}
                   className={`pill-btn ${displayCurrency === cur ? 'active' : ''}`}
                   onClick={() => setDisplayCurrency(cur)}
                 >
-                  {cur === 'USD' ? '$ USD' : cur === 'EUR' ? '€ EUR' : 'Bs VES'}
+                  {cur === 'USD' ? '$ USD' : cur === 'EUR' ? '€ EUR' : cur === 'VES' ? 'Bs VES' : 'R$ BRL'}
                 </button>
               ))}
             </div>
@@ -733,6 +749,18 @@ export default function App() {
                   onAddPerson={(name) =>
                     commitState((prev) => ({ ...prev, people: Array.from(new Set([...prev.people, name])) }))
                   }
+                />
+              )}
+
+              {tab === 'taxes' && (
+                <TaxesView
+                  state={state}
+                  displayCurrency={displayCurrency}
+                  t={t}
+                  onLogTaxPayment={(prefill) => {
+                    setEditingExpense(prefill);
+                    setModalOpen(true);
+                  }}
                 />
               )}
 

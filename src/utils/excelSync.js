@@ -13,6 +13,7 @@ export function exportAtlasToExcel(state) {
     const acc = state.accounts.find((a) => a.id === e.accountId);
     const trip = state.trips.find((t) => t.id === e.tripId);
     return {
+      Type: e.type || 'expense',
       Date: e.date,
       Category: e.category,
       Description: e.description,
@@ -27,6 +28,7 @@ export function exportAtlasToExcel(state) {
       Account: acc ? acc.name : '',
       Person: e.person || 'Home / General',
       Trip: trip ? trip.name : '',
+      TaxDeductible: e.taxDeductible ? 'Yes' : '',
     };
   });
   const wsExp = XLSX.utils.json_to_sheet(expRows);
@@ -195,6 +197,7 @@ function normalizeExcelDate(raw) {
       if (r.Date && (r.AmountExpr !== undefined || r.AmountNumeric !== undefined)) {
         return {
           id: `xlsx-${Date.now()}-${idx}`,
+          type: String(r.Type || 'expense').toLowerCase() === 'income' ? 'income' : 'expense',
           date: normalizeExcelDate(r.Date),
           category: String(r.Category || 'Other'),
           description: String(r.Description || ''),
@@ -205,6 +208,7 @@ function normalizeExcelDate(raw) {
           accountId: '',
           person: String(r.Person || 'Home / General'),
           tripId: '',
+          taxDeductible: String(r.TaxDeductible || '').toLowerCase() === 'yes',
         };
       }
       // Legacy app-gastos Excel columns (Fecha, Motivo, Descripcion, Monto Bs, Monto $, Tasa, Persona)

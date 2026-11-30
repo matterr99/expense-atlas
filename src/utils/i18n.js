@@ -8,6 +8,32 @@ export const TRANSLATIONS = {
     navWallets: 'Wallets & Crypto',
     navRates: 'Rates & Bills',
     navScanner: 'OCR Scanner',
+    navTaxes: 'Taxes',
+
+    // Income & Transactions
+    txType: 'Transaction Type',
+    typeExpense: 'Expense',
+    typeIncome: 'Income',
+    allTypes: 'All Types',
+    expensesOnly: 'Expenses Only',
+    incomeOnly: 'Income Only',
+    monthlyIncome: 'Monthly Income',
+    netCashFlow: 'Net Cash Flow',
+    taxDeductible: 'Tax-deductible expense',
+    addTransaction: 'Add Entry',
+
+    // Taxes
+    taxesTitle: 'Tax Estimator & Reserve Planner',
+    taxesDisclaimer: 'Personal planning estimator only — not formal tax advice. Verify brackets with a local accountant.',
+    taxProfile: 'Tax Jurisdiction / Preset',
+    taxAnnualIncome: 'Logged Income',
+    taxDeductibleTotal: 'Deductible Expenses',
+    taxEstimatedOwed: 'Estimated Tax',
+    taxAlreadyPaid: 'Taxes Already Paid',
+    taxRemainingSetAside: 'Remaining to Set Aside',
+    taxEffectiveRate: 'Effective Rate',
+    taxIgtfTitle: 'Venezuela IGTF (3%) Quick Calculator',
+    taxLogPayment: 'Log Tax Payment',
 
     // Top bar
     displayIn: 'Display',
@@ -170,6 +196,32 @@ export const TRANSLATIONS = {
     navWallets: 'Cuentas y Cripto',
     navRates: 'Tasas y Fijos',
     navScanner: 'Escáner OCR',
+    navTaxes: 'Impuestos',
+
+    // Income & Transactions
+    txType: 'Tipo de Movimiento',
+    typeExpense: 'Gasto',
+    typeIncome: 'Ingreso',
+    allTypes: 'Todos los Tipos',
+    expensesOnly: 'Solo Gastos',
+    incomeOnly: 'Solo Ingresos',
+    monthlyIncome: 'Ingresos del Mes',
+    netCashFlow: 'Flujo Neto',
+    taxDeductible: 'Gasto deducible de impuestos',
+    addTransaction: 'Nuevo Registro',
+
+    // Taxes
+    taxesTitle: 'Estimador y Reserva de Impuestos',
+    taxesDisclaimer: 'Herramienta personal de planificación — no sustituye asesoría contable. Verifica tramos con tu contador.',
+    taxProfile: 'País / Régimen Fiscal',
+    taxAnnualIncome: 'Ingresos Registrados',
+    taxDeductibleTotal: 'Gastos Deducibles',
+    taxEstimatedOwed: 'Impuesto Estimado',
+    taxAlreadyPaid: 'Impuestos Pagados',
+    taxRemainingSetAside: 'Falta por Reservar',
+    taxEffectiveRate: 'Tasa Efectiva',
+    taxIgtfTitle: 'Calculadora Rápida IGTF Venezuela (3%)',
+    taxLogPayment: 'Registrar Pago de Impuesto',
 
     // Top bar
     displayIn: 'Ver en',

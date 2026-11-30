@@ -36,6 +36,8 @@ export default function RatesAndBillsView({
     bcvUsd: String(liveRates.bcvUsd),
     bcvEur: String(liveRates.bcvEur),
     parallelUsd: String(liveRates.parallelUsd),
+    eurPerUsd: String(liveRates.fiatPerUsd?.EUR ?? 0.92),
+    brlPerUsd: String(liveRates.fiatPerUsd?.BRL ?? 5.85),
   });
 
   useEffect(() => {
@@ -44,8 +46,10 @@ export default function RatesAndBillsView({
       bcvUsd: String(liveRates.bcvUsd),
       bcvEur: String(liveRates.bcvEur),
       parallelUsd: String(liveRates.parallelUsd),
+      eurPerUsd: String(liveRates.fiatPerUsd?.EUR ?? 0.92),
+      brlPerUsd: String(liveRates.fiatPerUsd?.BRL ?? 5.85),
     }));
-  }, [liveRates.bcvUsd, liveRates.bcvEur, liveRates.parallelUsd]);
+  }, [liveRates.bcvUsd, liveRates.bcvEur, liveRates.parallelUsd, liveRates.fiatPerUsd?.EUR, liveRates.fiatPerUsd?.BRL]);
 
   const [calcBs, setCalcBs] = useState('5000');
   const [newBill, setNewBill] = useState({ description: '', category: categories[0] || 'Utilities', amount: '', currency: 'USD', person: people[0] || 'Home / General' });
@@ -84,6 +88,8 @@ export default function RatesAndBillsView({
       bcvUsd: Number(rateForm.bcvUsd) || liveRates.bcvUsd,
       bcvEur: Number(rateForm.bcvEur) || liveRates.bcvEur,
       parallelUsd: Number(rateForm.parallelUsd) || liveRates.parallelUsd,
+      eurPerUsd: Number(rateForm.eurPerUsd) || liveRates.fiatPerUsd?.EUR || 0.92,
+      brlPerUsd: Number(rateForm.brlPerUsd) || liveRates.fiatPerUsd?.BRL || 5.85,
     });
   }
 
@@ -132,7 +138,7 @@ export default function RatesAndBillsView({
               onChange={(e) => setCalcBs(e.target.value)}
             />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 12 }}>
+          <div className="calc-grid-3">
             <div style={{ padding: 10, borderRadius: 10, background: 'var(--bg-subtle)' }}>
               <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>{t('brechaResultBcv')}</div>
               <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>${bcvUsdRes.toFixed(2)}</div>
@@ -176,6 +182,14 @@ export default function RatesAndBillsView({
             <div className="field">
               <label>{t('parallelUsdt')} (Bs/$)</label>
               <input type="number" step="any" className="input" value={rateForm.parallelUsd} onChange={(e) => setRateForm({ ...rateForm, parallelUsd: e.target.value })} />
+            </div>
+            <div className="field">
+              <label>🇪🇺 EUR / USD (1 USD = €)</label>
+              <input type="number" step="any" className="input" value={rateForm.eurPerUsd} onChange={(e) => setRateForm({ ...rateForm, eurPerUsd: e.target.value })} />
+            </div>
+            <div className="field">
+              <label>🇧🇷 BRL / USD (1 USD = R$)</label>
+              <input type="number" step="any" className="input" value={rateForm.brlPerUsd} onChange={(e) => setRateForm({ ...rateForm, brlPerUsd: e.target.value })} />
             </div>
             <div className="field full">
               <button type="submit" className="btn btn-primary">{t('addRateRow')}</button>

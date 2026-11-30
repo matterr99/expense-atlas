@@ -153,7 +153,7 @@ export default function WalletsView({
   return (
     <div>
       {/* Net Worth Summary Banner */}
-      <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+      <div className="kpi-grid-3">
         <div className="kpi-card">
           <div className="kpi-label">{t('netWorth')}</div>
           <div className="kpi-value">{formatMoney(toDisp(totalFiatUsd + totalCryptoUsd), displayCurrency)}</div>

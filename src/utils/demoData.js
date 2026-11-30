@@ -39,6 +39,16 @@ export function buildDemoData() {
   ];
 
   const expenses = [
+    // Sample Income entries (USD, EUR, Crypto)
+    { id: 'inc-1', type: 'income', date: '2026-09-01', category: 'Salary / Freelance', description: 'Monthly remote engineering retainer', amountExpr: '2200', currency: 'USD', rateType: 'live', customRate: '', accountId: 'acc-usd', person: 'Me', tripId: '' },
+    { id: 'inc-2', type: 'income', date: '2026-10-01', category: 'Salary / Freelance', description: 'Monthly remote engineering retainer', amountExpr: '2200', currency: 'USD', rateType: 'live', customRate: '', accountId: 'acc-usd', person: 'Me', tripId: '' },
+    { id: 'inc-3', type: 'income', date: '2026-10-18', category: 'Crypto Profit', description: 'XRP / BTC partial profit take', amountExpr: '480', currency: 'USDT', rateType: 'live', customRate: '', accountId: 'acc-usdt', person: 'Me', tripId: '' },
+    { id: 'inc-4', type: 'income', date: '2026-11-01', category: 'Salary / Freelance', description: 'Monthly remote engineering retainer', amountExpr: '2400', currency: 'USD', rateType: 'live', customRate: '', accountId: 'acc-usd', person: 'Me', tripId: '' },
+    { id: 'inc-5', type: 'income', date: '2026-11-14', category: 'Freelance', description: 'EU consulting invoice', amountExpr: '650', currency: 'EUR', rateType: 'live', customRate: '', accountId: 'acc-eur', person: 'Me', tripId: '' },
+
+    // Sample Tax Payment & Deductible Expense
+    { id: 'tax-1', type: 'expense', date: '2026-10-12', category: 'Taxes / ISLR', description: 'Quarterly tax installment', amountExpr: '180', currency: 'USD', rateType: 'live', customRate: '', accountId: 'acc-usd', person: 'Me', tripId: '', taxDeductible: false },
+
     // September
     { id: 'd-1', date: '2026-09-04', category: 'Groceries', description: 'Supermarket weekly haul', amountExpr: '4850', currency: 'VES', rateType: 'bcvUsd', customRate: 46.2, parallelRateSnapshot: 55.8, accountId: 'acc-bs', person: 'Home / General', tripId: '' },
     { id: 'd-2', date: '2026-09-06', category: 'Internet', description: 'Fiber Internet monthly', amountExpr: '1848', currency: 'VES', rateType: 'bcvUsd', customRate: 46.2, parallelRateSnapshot: 55.8, accountId: 'acc-bs', person: 'Home / General', tripId: '' },
@@ -51,7 +61,7 @@ export function buildDemoData() {
     { id: 'd-7', date: '2026-10-05', category: 'Utilities', description: 'Electricity & Condo fee', amountExpr: '1980', currency: 'VES', rateType: 'bcvEur', customRate: 53.6, parallelRateSnapshot: 60.5, accountId: 'acc-bs', person: 'Home / General', tripId: '' },
     { id: 'd-8', date: '2026-10-09', category: 'Internet', description: 'Fiber Internet Oct', amountExpr: '1980', currency: 'VES', rateType: 'bcvUsd', customRate: 49.5, parallelRateSnapshot: 60.5, accountId: 'acc-bs', person: 'Home / General', tripId: '' },
     { id: 'd-9', date: '2026-10-14', category: 'Transport', description: 'Fuel & car service', amountExpr: '45', currency: 'USD', rateType: 'live', customRate: '', accountId: 'acc-cash', person: 'Me', tripId: '' },
-    { id: 'd-10', date: '2026-10-19', category: 'Health', description: 'Pharmacy & vitamins', amountExpr: '2340', currency: 'VES', rateType: 'bcvUsd', customRate: 51.1, parallelRateSnapshot: 63.0, accountId: 'acc-bs', person: 'Parents', tripId: '' },
+    { id: 'd-10', date: '2026-10-19', category: 'Health', description: 'Pharmacy & vitamins', amountExpr: '2340', currency: 'VES', rateType: 'bcvUsd', customRate: 51.1, parallelRateSnapshot: 63.0, accountId: 'acc-bs', person: 'Parents', tripId: '', taxDeductible: true },
     { id: 'd-11', date: '2026-10-22', category: 'Flights', description: 'Flight booking MAD round-trip', amountExpr: '680', currency: 'EUR', rateType: 'live', customRate: '', accountId: 'acc-eur', person: 'Me', tripId: 'trip-spain' },
     { id: 'd-12', date: '2026-10-28', category: 'Dining', description: 'Pizza night (50% share)', amountExpr: '=2800/2', currency: 'VES', rateType: 'bcvUsd', customRate: 51.1, parallelRateSnapshot: 63.0, accountId: 'acc-bs', person: 'Partner', tripId: '' },
 

@@ -264,7 +264,7 @@ export default function TripsView({
                   </button>
                 </div>
 
-                <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginBottom: 14 }}>
+                <div className="kpi-grid-3" style={{ marginBottom: 14 }}>
                   <div style={{ padding: 12, borderRadius: 10, background: 'var(--bg-subtle)' }}>
                     <div className="kpi-label">{t('spent')}</div>
                     <div style={{ fontSize: '1.35rem', fontWeight: 800 }}>

@@ -18,6 +18,7 @@ export default function ExpenseTable({
   const { expenses, accounts, trips, people, rateHistory, liveRates } = state;
 
   const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('ALL'); // 'ALL' | 'expense' | 'income'
   const [monthFilter, setMonthFilter] = useState('ALL');
   const [personFilter, setPersonFilter] = useState('ALL');
   const [currencyFilter, setCurrencyFilter] = useState('ALL');
@@ -37,6 +38,8 @@ export default function ExpenseTable({
     const q = search.trim().toLowerCase();
     return expenses
       .filter((e) => {
+        const txType = e.type === 'income' ? 'income' : 'expense';
+        if (typeFilter !== 'ALL' && txType !== typeFilter) return false;
         if (monthFilter !== 'ALL' && (e.date || '').slice(0, 7) !== monthFilter) return false;
         if (personFilter !== 'ALL' && (e.person || 'Home / General') !== personFilter) return false;
         if (currencyFilter !== 'ALL' && (e.currency || 'USD') !== currencyFilter) return false;
@@ -49,17 +52,22 @@ export default function ExpenseTable({
         return true;
       })
       .sort((a, b) => (a.date > b.date ? -1 : a.date < b.date ? 1 : 0));
-  }, [expenses, search, monthFilter, personFilter, currencyFilter, scopeFilter]);
+  }, [expenses, search, typeFilter, monthFilter, personFilter, currencyFilter, scopeFilter]);
 
   const totals = useMemo(() => {
     let officialUsd = 0;
     let realUsd = 0;
+    let incomeUsd = 0;
     filtered.forEach((e) => {
       const c = computeExpenseValues(e, rateHistory, liveRates);
-      officialUsd += c.officialUsd;
-      realUsd += c.realUsd;
+      if (e.type === 'income') {
+        incomeUsd += c.officialUsd;
+      } else {
+        officialUsd += c.officialUsd;
+        realUsd += c.realUsd;
+      }
     });
-    return { officialUsd, realUsd, brechaUsd: officialUsd - realUsd };
+    return { officialUsd, realUsd, incomeUsd, netUsd: incomeUsd - officialUsd, brechaUsd: officialUsd - realUsd };
   }, [filtered, rateHistory, liveRates]);
 
   const toDisp = (usd) => convertFromUsd(usd, displayCurrency, liveRates);
@@ -91,6 +99,12 @@ export default function ExpenseTable({
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
+
+            <select className="select" style={{ width: 'auto' }} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+              <option value="ALL">{t('allTypes')}</option>
+              <option value="expense">{t('expensesOnly')}</option>
+              <option value="income">{t('incomeOnly')}</option>
+            </select>
 
             <select className="select" style={{ width: 'auto' }} value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}>
               <option value="ALL">{t('allMonths')}</option>
@@ -142,9 +156,19 @@ export default function ExpenseTable({
           <span>
             {t('totalFiltered')}: <strong>{filtered.length}</strong>
           </span>
+          {totals.incomeUsd > 0 && (
+            <span style={{ color: 'var(--accent)' }}>
+              {t('typeIncome')}: <strong>+{formatMoney(toDisp(totals.incomeUsd), displayCurrency)}</strong>
+            </span>
+          )}
           <span>
-            {t('officialEquiv')}: <strong>{formatMoney(toDisp(totals.officialUsd), displayCurrency)}</strong>
+            {t('typeExpense')}: <strong>{formatMoney(toDisp(totals.officialUsd), displayCurrency)}</strong>
           </span>
+          {totals.incomeUsd > 0 && (
+            <span>
+              {t('netCashFlow')}: <strong style={{ color: totals.netUsd >= 0 ? 'var(--accent)' : 'var(--danger)' }}>{totals.netUsd >= 0 ? '+' : ''}{formatMoney(toDisp(totals.netUsd), displayCurrency)}</strong>
+            </span>
+          )}
           <span>
             {t('realEquiv')}: <strong style={{ color: 'var(--success)' }}>{formatMoney(toDisp(totals.realUsd), displayCurrency)}</strong>
           </span>
@@ -190,7 +214,12 @@ export default function ExpenseTable({
                     <tr key={exp.id}>
                       <td style={{ whiteSpace: 'nowrap' }}>{exp.date}</td>
                       <td>
-                        <span className="badge badge-primary">{exp.category}</span>
+                        <span className={`badge ${exp.type === 'income' ? 'badge-success' : 'badge-primary'}`}>
+                          {exp.type === 'income' ? '+ ' : ''}{exp.category}
+                        </span>
+                        {exp.taxDeductible && (
+                          <span className="badge badge-warning" style={{ marginLeft: 4 }}>TAX</span>
+                        )}
                         {tr && (
                           <span className="badge badge-success" style={{ marginLeft: 4 }}>
                             {tr.emoji || '✈️'} {tr.name}
@@ -217,7 +246,9 @@ export default function ExpenseTable({
                         {acc ? acc.name : '—'}
                       </td>
                       <td className="num">
-                        <div style={{ fontWeight: 700 }}>{formatMoney(calc.numericAmount, exp.currency)}</div>
+                        <div style={{ fontWeight: 700, color: exp.type === 'income' ? 'var(--accent)' : 'var(--text)' }}>
+                          {exp.type === 'income' ? '+' : ''}{formatMoney(calc.numericAmount, exp.currency)}
+                        </div>
                         {hasFormula && (
                           <div style={{ fontSize: '0.72rem', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                             <Calculator size={10} /> {exp.amountExpr}

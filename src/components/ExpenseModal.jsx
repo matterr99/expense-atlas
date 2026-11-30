@@ -10,6 +10,16 @@ import {
 } from '../utils/currency';
 import { evaluateMathExpression, isFormulaString } from '../utils/mathEval';
 
+const INCOME_CATEGORIES = [
+  'Salary / Freelance',
+  'Freelance',
+  'Crypto Profit',
+  'Dividends',
+  'Refund',
+  'Gift / Transfer',
+  'Other Income',
+];
+
 export default function ExpenseModal({
   open,
   initialExpense,
@@ -22,6 +32,7 @@ export default function ExpenseModal({
   const { accounts, trips, people, categories, rateHistory, liveRates } = state;
 
   const [form, setForm] = useState({
+    type: 'expense',
     date: getLocalTodayISO(),
     category: categories[0] || 'Groceries',
     description: '',
@@ -32,6 +43,7 @@ export default function ExpenseModal({
     accountId: '',
     person: people[0] || 'Home / General',
     tripId: '',
+    taxDeductible: false,
     split5050: false,
     splitWith: people[1] || 'Partner',
   });
@@ -40,6 +52,7 @@ export default function ExpenseModal({
     if (!open) return;
     if (initialExpense) {
       const cur = initialExpense.currency || 'USD';
+      const txType = initialExpense.type === 'income' ? 'income' : 'expense';
       const defaultAcc =
         initialExpense.accountId !== undefined
           ? initialExpense.accountId
@@ -48,8 +61,9 @@ export default function ExpenseModal({
           : '';
       setForm({
         id: initialExpense.id,
+        type: txType,
         date: initialExpense.date || getLocalTodayISO(),
-        category: initialExpense.category || categories[0] || 'Groceries',
+        category: initialExpense.category || (txType === 'income' ? INCOME_CATEGORIES[0] : categories[0] || 'Groceries'),
         description: initialExpense.description || '',
         amountExpr: String(initialExpense.amountExpr ?? ''),
         currency: cur,
@@ -58,11 +72,13 @@ export default function ExpenseModal({
         accountId: defaultAcc,
         person: initialExpense.person || people[0] || 'Home / General',
         tripId: initialExpense.tripId || '',
+        taxDeductible: Boolean(initialExpense.taxDeductible),
         split5050: false,
         splitWith: people.find((p) => p !== (initialExpense.person || people[0])) || people[0] || 'Partner',
       });
     } else {
       setForm({
+        type: 'expense',
         date: getLocalTodayISO(),
         category: categories[0] || 'Groceries',
         description: '',
@@ -73,6 +89,7 @@ export default function ExpenseModal({
         accountId: accounts.find((a) => a.currency === 'VES')?.id || accounts[0]?.id || '',
         person: people[0] || 'Home / General',
         tripId: '',
+        taxDeductible: false,
         split5050: false,
         splitWith: people[1] || 'Partner',
       });
@@ -126,8 +143,9 @@ export default function ExpenseModal({
 
     const basePayload = {
       id: form.id || `exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      type: form.type === 'income' ? 'income' : 'expense',
       date: form.date,
-      category: form.category.trim() || 'Other',
+      category: form.category.trim() || (form.type === 'income' ? 'Other Income' : 'Other'),
       description: form.description.trim(),
       amountExpr: form.amountExpr.trim(),
       currency: form.currency,
@@ -143,10 +161,11 @@ export default function ExpenseModal({
       parallelRateSnapshot: form.currency === 'VES' ? dayRates.parallelUsd : null,
       accountId: form.accountId || '',
       person: form.person || 'Home / General',
-      tripId: form.tripId || '',
+      tripId: form.type === 'income' ? '' : form.tripId || '',
+      taxDeductible: form.type === 'expense' ? Boolean(form.taxDeductible) : false,
     };
 
-    if (!form.id && form.split5050 && form.splitWith && form.splitWith !== form.person) {
+    if (!form.id && form.type === 'expense' && form.split5050 && form.splitWith && form.splitWith !== form.person) {
       const halfExpr = `=(${form.amountExpr.replace(/^=/, '')})/2`;
       const rowA = {
         ...basePayload,
@@ -179,6 +198,50 @@ export default function ExpenseModal({
         </div>
 
         <form onSubmit={handleSubmit}>
+          {/* Expense vs Income Toggle */}
+          <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div className="pill-group">
+              <button
+                type="button"
+                className={`pill-btn ${form.type === 'expense' ? 'active' : ''}`}
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    type: 'expense',
+                    category: INCOME_CATEGORIES.includes(prev.category) ? categories[0] || 'Groceries' : prev.category,
+                  }))
+                }
+              >
+                − {t('typeExpense')}
+              </button>
+              <button
+                type="button"
+                className={`pill-btn ${form.type === 'income' ? 'active' : ''}`}
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    type: 'income',
+                    category: INCOME_CATEGORIES.includes(prev.category) ? prev.category : INCOME_CATEGORIES[0],
+                    tripId: '',
+                    split5050: false,
+                  }))
+                }
+              >
+                + {t('typeIncome')}
+              </button>
+            </div>
+            {form.type === 'expense' && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', cursor: 'pointer', color: 'var(--text-muted)' }}>
+                <input
+                  type="checkbox"
+                  checked={form.taxDeductible}
+                  onChange={(e) => setForm({ ...form, taxDeductible: e.target.checked })}
+                />
+                {t('taxDeductible')}
+              </label>
+            )}
+          </div>
+
           <div className="form-grid">
             <div className="field">
               <label>{t('date')}</label>
@@ -281,7 +344,7 @@ export default function ExpenseModal({
                 required
               />
               <datalist id="atlas-categories">
-                {categories.map((c) => (
+                {(form.type === 'income' ? INCOME_CATEGORIES : categories).map((c) => (
                   <option key={c} value={c} />
                 ))}
               </datalist>
@@ -339,7 +402,7 @@ export default function ExpenseModal({
               </select>
             </div>
 
-            {!form.id && (
+            {!form.id && form.type === 'expense' && (
               <div className="field" style={{ justifyContent: 'center' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                   <input

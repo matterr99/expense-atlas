@@ -27,7 +27,8 @@ function extractReceiptCandidates(rawText) {
 
   // Detect currency
   let currency = 'VES';
-  if (/€|\bEUR\b|\bBIZUM\b/i.test(text)) currency = 'EUR';
+  if (/R\$|\bBRL\b|\bPIX\b|\bNUBANK\b|\bITA[UÚ]\b|\bBRADESCO\b/i.test(text)) currency = 'BRL';
+  else if (/€|\bEUR\b|\bBIZUM\b/i.test(text)) currency = 'EUR';
   else if (/\bUSDT\b|\bBINANCE\b/i.test(text)) currency = 'USDT';
   else if (/\bUSD\b|\$/i.test(text) && !/\bBs\.?\b|\bVES\b|\bPAGO\s*M[OÓ]VIL\b/i.test(text)) currency = 'USD';
 
@@ -44,6 +45,10 @@ function extractReceiptCandidates(rawText) {
   // Detect bank / transfer type & reference number for clean description
   const bankPatterns = [
     { re: /pago\s*m[oó]vil/i, label: 'Pago Móvil' },
+    { re: /\bpix\b/i, label: 'Pix' },
+    { re: /nubank/i, label: 'Nubank' },
+    { re: /ita[uú]/i, label: 'Itaú' },
+    { re: /bradesco/i, label: 'Bradesco' },
     { re: /bizum/i, label: 'Bizum' },
     { re: /revolut/i, label: 'Revolut' },
     { re: /banesco/i, label: 'Banesco' },
@@ -367,7 +372,7 @@ export default function OcrScannerView({ t, onSendToExpense }) {
               onClick={() => setQrMode('webrtc')}
             >
               <Globe size={12} style={{ marginRight: 4, verticalAlign: '-1px' }} />
-              P2P QR (GitHub Pages / Any Network)
+              P2P QR (Online)
             </button>
             <button
               type="button"
@@ -375,7 +380,7 @@ export default function OcrScannerView({ t, onSendToExpense }) {
               onClick={() => setQrMode('local')}
             >
               <Wifi size={12} style={{ marginRight: 4, verticalAlign: '-1px' }} />
-              Local Wi-Fi {localServerInfo ? '● Ready' : '(Offline Server)'}
+              Wi-Fi {localServerInfo ? '● Ready' : '(Offline)'}
             </button>
           </div>
         </div>
@@ -615,6 +620,7 @@ export default function OcrScannerView({ t, onSendToExpense }) {
                 <option value="VES">🇻🇪 VES (Bs)</option>
                 <option value="USD">🇺🇸 USD ($)</option>
                 <option value="EUR">🇪🇺 EUR (€)</option>
+                <option value="BRL">🇧🇷 BRL (R$)</option>
                 <option value="USDT">💵 USDT</option>
               </select>
             </div>
