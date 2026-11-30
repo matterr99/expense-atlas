@@ -1,0 +1,425 @@
+import React, { useState, useEffect } from 'react';
+import { X, Calculator, Split, ArrowLeftRight } from 'lucide-react';
+import {
+  ALL_ASSETS,
+  computeExpenseValues,
+  convertFromUsd,
+  formatMoney,
+  getLocalTodayISO,
+  getRatesForDate,
+} from '../utils/currency';
+import { evaluateMathExpression, isFormulaString } from '../utils/mathEval';
+
+export default function ExpenseModal({
+  open,
+  initialExpense,
+  state,
+  displayCurrency,
+  t,
+  onClose,
+  onSave,
+}) {
+  const { accounts, trips, people, categories, rateHistory, liveRates } = state;
+
+  const [form, setForm] = useState({
+    date: getLocalTodayISO(),
+    category: categories[0] || 'Groceries',
+    description: '',
+    amountExpr: '',
+    currency: 'VES',
+    rateType: 'bcvUsd',
+    customRate: '',
+    accountId: '',
+    person: people[0] || 'Home / General',
+    tripId: '',
+    split5050: false,
+    splitWith: people[1] || 'Partner',
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    if (initialExpense) {
+      const cur = initialExpense.currency || 'USD';
+      const defaultAcc =
+        initialExpense.accountId !== undefined
+          ? initialExpense.accountId
+          : !initialExpense.id
+          ? accounts.find((a) => a.currency === cur)?.id || ''
+          : '';
+      setForm({
+        id: initialExpense.id,
+        date: initialExpense.date || getLocalTodayISO(),
+        category: initialExpense.category || categories[0] || 'Groceries',
+        description: initialExpense.description || '',
+        amountExpr: String(initialExpense.amountExpr ?? ''),
+        currency: cur,
+        rateType: initialExpense.rateType || (cur === 'VES' ? 'bcvUsd' : 'live'),
+        customRate: initialExpense.customRate ?? '',
+        accountId: defaultAcc,
+        person: initialExpense.person || people[0] || 'Home / General',
+        tripId: initialExpense.tripId || '',
+        split5050: false,
+        splitWith: people.find((p) => p !== (initialExpense.person || people[0])) || people[0] || 'Partner',
+      });
+    } else {
+      setForm({
+        date: getLocalTodayISO(),
+        category: categories[0] || 'Groceries',
+        description: '',
+        amountExpr: '',
+        currency: 'VES',
+        rateType: 'bcvUsd',
+        customRate: '',
+        accountId: accounts.find((a) => a.currency === 'VES')?.id || accounts[0]?.id || '',
+        person: people[0] || 'Home / General',
+        tripId: '',
+        split5050: false,
+        splitWith: people[1] || 'Partner',
+      });
+    }
+  }, [open, initialExpense]);
+
+  if (!open) return null;
+
+  const dayRates = getRatesForDate(form.date, rateHistory, liveRates);
+  const previewCalc = computeExpenseValues(
+    {
+      ...form,
+      customRate: form.rateType === 'custom' ? form.customRate : '',
+    },
+    rateHistory,
+    liveRates
+  );
+  const numericAmt = evaluateMathExpression(form.amountExpr);
+  const isFormula = isFormulaString(form.amountExpr);
+
+  function handleCurrencyChange(newCurrency) {
+    const matchingAcc = accounts.find((a) => a.currency === newCurrency);
+    setForm((prev) => ({
+      ...prev,
+      currency: newCurrency,
+      rateType: newCurrency === 'VES' ? 'bcvUsd' : 'live',
+      customRate: '',
+      accountId: matchingAcc ? matchingAcc.id : prev.accountId,
+    }));
+  }
+
+  function handleTripChange(newTripId) {
+    const tr = trips.find((x) => x.id === newTripId);
+    if (tr) {
+      const matchingAcc = accounts.find((a) => a.currency === tr.currency);
+      setForm((prev) => ({
+        ...prev,
+        tripId: newTripId,
+        currency: tr.currency,
+        rateType: tr.currency === 'VES' ? 'bcvUsd' : 'live',
+        accountId: matchingAcc ? matchingAcc.id : prev.accountId,
+      }));
+    } else {
+      setForm((prev) => ({ ...prev, tripId: '' }));
+    }
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    if (!numericAmt || numericAmt <= 0) return;
+
+    const basePayload = {
+      id: form.id || `exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      date: form.date,
+      category: form.category.trim() || 'Other',
+      description: form.description.trim(),
+      amountExpr: form.amountExpr.trim(),
+      currency: form.currency,
+      rateType: form.currency === 'VES' ? form.rateType : form.customRate ? 'custom' : 'live',
+      customRate:
+        form.rateType === 'custom' && form.customRate
+          ? Number(form.customRate)
+          : form.currency === 'VES'
+          ? previewCalc.appliedRate
+          : form.customRate
+          ? Number(form.customRate)
+          : '',
+      parallelRateSnapshot: form.currency === 'VES' ? dayRates.parallelUsd : null,
+      accountId: form.accountId || '',
+      person: form.person || 'Home / General',
+      tripId: form.tripId || '',
+    };
+
+    if (!form.id && form.split5050 && form.splitWith && form.splitWith !== form.person) {
+      const halfExpr = `=(${form.amountExpr.replace(/^=/, '')})/2`;
+      const rowA = {
+        ...basePayload,
+        id: `exp-${Date.now()}-a`,
+        amountExpr: halfExpr,
+        description: `${basePayload.description} (50% ${form.person})`.trim(),
+      };
+      const rowB = {
+        ...basePayload,
+        id: `exp-${Date.now()}-b`,
+        amountExpr: halfExpr,
+        person: form.splitWith,
+        description: `${basePayload.description} (50% ${form.splitWith})`.trim(),
+      };
+      onSave([rowA, rowB], false);
+    } else {
+      onSave([basePayload], Boolean(form.id));
+    }
+    onClose();
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="card-header" style={{ marginBottom: 16 }}>
+          <h3 className="card-title">{form.id ? t('editExpenseTitle') : t('addExpenseTitle')}</h3>
+          <button type="button" className="btn btn-icon btn-sm" onClick={onClose}>
+            <X size={16} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          <div className="form-grid">
+            <div className="field">
+              <label>{t('date')}</label>
+              <input
+                type="date"
+                className="input"
+                value={form.date}
+                onChange={(e) => setForm({ ...form, date: e.target.value })}
+                required
+              />
+            </div>
+
+            <div className="field">
+              <label>{t('trip')}</label>
+              <select className="select" value={form.tripId} onChange={(e) => handleTripChange(e.target.value)}>
+                <option value="">{t('noTrip')}</option>
+                {trips.map((tr) => (
+                  <option key={tr.id} value={tr.id}>
+                    {tr.emoji || '✈️'} {tr.name} ({tr.currency})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label>{t('currency')}</label>
+              <select
+                className="select"
+                value={form.currency}
+                onChange={(e) => handleCurrencyChange(e.target.value)}
+              >
+                {ALL_ASSETS.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.flag} {c.code} — {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label>
+                {t('amount')}{' '}
+                {isFormula && (
+                  <span className="badge badge-primary" style={{ marginLeft: 4 }}>
+                    <Calculator size={11} /> = {numericAmt.toLocaleString()}
+                  </span>
+                )}
+              </label>
+              <input
+                type="text"
+                className="input"
+                placeholder="e.g. 45.50 or =1500+14"
+                value={form.amountExpr}
+                onChange={(e) => setForm({ ...form, amountExpr: e.target.value })}
+                required
+                autoFocus
+              />
+            </div>
+
+            {form.currency === 'VES' && (
+              <>
+                <div className="field">
+                  <label>{t('rateType')}</label>
+                  <select
+                    className="select"
+                    value={form.rateType}
+                    onChange={(e) => setForm({ ...form, rateType: e.target.value })}
+                  >
+                    <option value="bcvUsd">BCV USD ({dayRates.bcvUsd.toFixed(2)} Bs/$)</option>
+                    <option value="bcvEur">BCV EUR ({dayRates.bcvEur.toFixed(2)} Bs/€)</option>
+                    <option value="parallel">Parallel / USDT ({dayRates.parallelUsd.toFixed(2)} Bs/$)</option>
+                    <option value="custom">Custom Rate</option>
+                  </select>
+                </div>
+
+                {form.rateType === 'custom' && (
+                  <div className="field">
+                    <label>{t('customRate')}</label>
+                    <input
+                      type="number"
+                      step="any"
+                      className="input"
+                      placeholder={String(dayRates.bcvUsd)}
+                      value={form.customRate}
+                      onChange={(e) => setForm({ ...form, customRate: e.target.value })}
+                      required
+                    />
+                  </div>
+                )}
+              </>
+            )}
+
+            <div className="field">
+              <label>{t('category')}</label>
+              <input
+                list="atlas-categories"
+                className="input"
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                required
+              />
+              <datalist id="atlas-categories">
+                {categories.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+            </div>
+
+            <div className="field">
+              <label>{t('account')}</label>
+              <select
+                className="select"
+                value={form.accountId}
+                onChange={(e) => setForm({ ...form, accountId: e.target.value })}
+              >
+                <option value="">— No account deduction —</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ({formatMoney(a.balance, a.currency)})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field full">
+              <label>{t('description')}</label>
+              <input
+                type="text"
+                className="input"
+                placeholder="e.g. Tapas in Madrid, Weekly market, Fiber internet..."
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
+            </div>
+
+            <div className="field">
+              <label>{t('person')}</label>
+              <select
+                className="select"
+                value={form.person}
+                onChange={(e) => {
+                  const nextPerson = e.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    person: nextPerson,
+                    splitWith:
+                      prev.splitWith === nextPerson
+                        ? people.find((p) => p !== nextPerson) || ''
+                        : prev.splitWith,
+                  }));
+                }}
+              >
+                {people.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {!form.id && (
+              <div className="field" style={{ justifyContent: 'center' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={form.split5050}
+                    onChange={(e) => setForm({ ...form, split5050: e.target.checked })}
+                  />
+                  <Split size={14} /> {t('split5050')}
+                </label>
+                {form.split5050 && (
+                  <select
+                    className="select"
+                    value={form.splitWith}
+                    onChange={(e) => setForm({ ...form, splitWith: e.target.value })}
+                  >
+                    {people
+                      .filter((p) => p !== form.person)
+                      .map((p) => (
+                        <option key={p} value={p}>
+                          {t('splitWith')}: {p}
+                        </option>
+                      ))}
+                  </select>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Live Conversion Preview Box */}
+          {numericAmt > 0 && (
+            <div
+              style={{
+                marginTop: 14,
+                padding: '12px 14px',
+                borderRadius: 10,
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                flexWrap: 'wrap',
+                fontSize: '0.84rem',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <ArrowLeftRight size={15} color="var(--primary)" />
+                <span>
+                  {t('officialEquiv')}:{' '}
+                  <strong>
+                    {formatMoney(convertFromUsd(previewCalc.officialUsd, displayCurrency, liveRates), displayCurrency)}
+                  </strong>
+                </span>
+              </div>
+              {form.currency === 'VES' && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <span className="badge badge-success">
+                    {t('realEquiv')}:{' '}
+                    {formatMoney(convertFromUsd(previewCalc.realUsd, displayCurrency, liveRates), displayCurrency)}
+                  </span>
+                  {previewCalc.brechaDiffUsd > 0.01 && (
+                    <span className="badge badge-warning">
+                      Brecha: -{formatMoney(convertFromUsd(previewCalc.brechaDiffUsd, displayCurrency, liveRates), displayCurrency)}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
+            <button type="button" className="btn" onClick={onClose}>
+              {t('cancel')}
+            </button>
+            <button type="submit" className="btn btn-primary">
+              {t('saveExpense')}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
