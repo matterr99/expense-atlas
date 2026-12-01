@@ -14,6 +14,8 @@ import {
   formatMoney,
 } from '../utils/currency';
 import { isFormulaString } from '../utils/mathEval';
+import { filterByPeriod, getPeriodDisplayLabel } from '../utils/periodFilter';
+import PeriodPicker from './PeriodPicker';
 
 export default function ExpenseTable({
   state,
@@ -28,7 +30,7 @@ export default function ExpenseTable({
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [typeFilter, setTypeFilter] = useState('ALL'); // 'ALL' | 'expense' | 'income'
-  const [monthFilter, setMonthFilter] = useState('ALL');
+  const [period, setPeriod] = useState({ mode: 'all', value: '', from: '', to: '' });
   const [personFilter, setPersonFilter] = useState('ALL');
   const [currencyFilter, setCurrencyFilter] = useState('ALL');
   const [scopeFilter, setScopeFilter] = useState('ALL');
@@ -38,11 +40,6 @@ export default function ExpenseTable({
   const accountMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   const tripMap = useMemo(() => new Map(trips.map((tr) => [tr.id, tr])), [trips]);
 
-  const months = useMemo(() => {
-    const set = new Set(expenses.map((e) => (e.date || '').slice(0, 7)).filter(Boolean));
-    return Array.from(set).sort().reverse();
-  }, [expenses]);
-
   const currencies = useMemo(() => {
     const set = new Set(expenses.map((e) => e.currency || 'USD'));
     return Array.from(set).sort();
@@ -50,11 +47,10 @@ export default function ExpenseTable({
 
   const computedRows = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
-    return expenses
+    return filterByPeriod(expenses, period)
       .filter((e) => {
         const txType = e.type === 'income' ? 'income' : 'expense';
         if (typeFilter !== 'ALL' && txType !== typeFilter) return false;
-        if (monthFilter !== 'ALL' && (e.date || '').slice(0, 7) !== monthFilter) return false;
         if (personFilter !== 'ALL' && (e.person || 'Home / General') !== personFilter) return false;
         if (currencyFilter !== 'ALL' && (e.currency || 'USD') !== currencyFilter) return false;
         if (scopeFilter === 'HOME' && e.tripId) return false;
@@ -81,7 +77,7 @@ export default function ExpenseTable({
     expenses,
     deferredSearch,
     typeFilter,
-    monthFilter,
+    period,
     personFilter,
     currencyFilter,
     scopeFilter,
@@ -95,15 +91,31 @@ export default function ExpenseTable({
     let officialUsd = 0;
     let realUsd = 0;
     let incomeUsd = 0;
+    let incomeRealUsd = 0;
+    let expenseCount = 0;
+    let incomeCount = 0;
     for (const { exp, calc } of computedRows) {
       if (exp.type === 'income') {
         incomeUsd += calc.officialUsd;
+        incomeRealUsd += calc.realUsd;
+        incomeCount += 1;
       } else {
         officialUsd += calc.officialUsd;
         realUsd += calc.realUsd;
+        expenseCount += 1;
       }
     }
-    return { officialUsd, realUsd, incomeUsd, netUsd: incomeUsd - officialUsd, brechaUsd: officialUsd - realUsd };
+    return {
+      officialUsd,
+      realUsd,
+      incomeUsd,
+      incomeRealUsd,
+      expenseCount,
+      incomeCount,
+      netUsd: incomeUsd - officialUsd,
+      netRealUsd: incomeRealUsd - realUsd,
+      brechaUsd: officialUsd - realUsd,
+    };
   }, [computedRows]);
 
   const showAccountCol = accounts.length > 0 || computedRows.some((r) => Boolean(r.acc));
@@ -111,7 +123,7 @@ export default function ExpenseTable({
   // Reset to page 1 when filters or page size change
   useEffect(() => {
     setPage(1);
-  }, [deferredSearch, typeFilter, monthFilter, personFilter, currencyFilter, scopeFilter, pageSize]);
+  }, [deferredSearch, typeFilter, period, personFilter, currencyFilter, scopeFilter, pageSize]);
 
   const pageSizeNum = pageSize === 'ALL' ? Math.max(1, computedRows.length) : Number(pageSize) || 50;
   const totalPages = Math.max(1, Math.ceil(computedRows.length / pageSizeNum));
@@ -127,6 +139,8 @@ export default function ExpenseTable({
 
   const toDisp = (usd) => convertFromUsd(usd, displayCurrency, liveRates);
   const colCount = showAccountCol ? 9 : 8;
+  const labelSpan = showAccountCol ? 6 : 5;
+  const periodLabel = getPeriodDisplayLabel(period, t);
 
   return (
     <div>
@@ -162,13 +176,6 @@ export default function ExpenseTable({
               <option value="income">{t('incomeOnly')}</option>
             </select>
 
-            <select className="select" style={{ width: 'auto' }} value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}>
-              <option value="ALL">{t('allMonths')}</option>
-              {months.map((m) => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </select>
-
             <select className="select" style={{ width: 'auto' }} value={personFilter} onChange={(e) => setPersonFilter(e.target.value)}>
               <option value="ALL">{t('allPeople')}</option>
               {people.map((p) => (
@@ -195,6 +202,11 @@ export default function ExpenseTable({
           <button className="btn btn-primary" onClick={onAdd}>
             <Plus size={15} /> {t('quickAdd')}
           </button>
+        </div>
+
+        {/* Time Period Selector (All / Week / Weeks / Month / Quarter / Year / Range) */}
+        <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+          <PeriodPicker items={expenses} period={period} onChange={setPeriod} t={t} />
         </div>
 
         {/* Summary Strip */}
@@ -360,6 +372,52 @@ export default function ExpenseTable({
                 ))
               )}
             </tbody>
+            {computedRows.length > 0 && (
+              <tfoot>
+                {typeFilter !== 'expense' && (totals.incomeCount > 0 || typeFilter === 'income') && (
+                  <tr style={{ background: 'rgba(202, 140, 115, 0.08)', borderTop: '1px solid var(--border-strong)' }}>
+                    <td colSpan={labelSpan} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--accent)' }}>
+                      {t('totalIncomeLabel')} ({periodLabel} · {totals.incomeCount})
+                    </td>
+                    <td className="num" style={{ fontWeight: 700, color: 'var(--accent)' }}>
+                      +{formatMoney(toDisp(totals.incomeUsd), displayCurrency)}
+                    </td>
+                    <td className="num" style={{ fontWeight: 600, color: 'var(--accent)' }}>
+                      +{formatMoney(toDisp(totals.incomeRealUsd), displayCurrency)}
+                    </td>
+                    <td />
+                  </tr>
+                )}
+                {typeFilter !== 'income' && (
+                  <tr style={{ background: 'rgba(83, 55, 37, 0.16)', borderTop: '1px solid var(--border-strong)' }}>
+                    <td colSpan={labelSpan} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text)' }}>
+                      {t('totalExpensesLabel')} ({periodLabel} · {totals.expenseCount})
+                    </td>
+                    <td className="num" style={{ fontWeight: 700, color: 'var(--text)' }}>
+                      {formatMoney(toDisp(totals.officialUsd), displayCurrency)}
+                    </td>
+                    <td className="num" style={{ fontWeight: 700, color: 'var(--success)' }}>
+                      {formatMoney(toDisp(totals.realUsd), displayCurrency)}
+                    </td>
+                    <td />
+                  </tr>
+                )}
+                {typeFilter === 'ALL' && (
+                  <tr style={{ background: 'rgba(223, 65, 24, 0.1)', borderTop: '1px solid var(--border-accent)' }}>
+                    <td colSpan={labelSpan} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text)' }}>
+                      {t('netBalanceLabel')} ({periodLabel} · {computedRows.length})
+                    </td>
+                    <td className="num" style={{ fontWeight: 800, color: totals.netUsd >= 0 ? 'var(--accent)' : 'var(--danger)' }}>
+                      {totals.netUsd >= 0 ? '+' : ''}{formatMoney(toDisp(totals.netUsd), displayCurrency)}
+                    </td>
+                    <td className="num" style={{ fontWeight: 700, color: totals.netRealUsd >= 0 ? 'var(--accent)' : 'var(--danger)' }}>
+                      {totals.netRealUsd >= 0 ? '+' : ''}{formatMoney(toDisp(totals.netRealUsd), displayCurrency)}
+                    </td>
+                    <td />
+                  </tr>
+                )}
+              </tfoot>
+            )}
           </table>
         </div>
 

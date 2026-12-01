@@ -33,6 +33,12 @@ import {
   formatMoney,
   getAssetMeta,
 } from '../utils/currency';
+import {
+  filterByPeriod,
+  getIsoWeekKey,
+  getPeriodDisplayLabel,
+} from '../utils/periodFilter';
+import PeriodPicker from './PeriodPicker';
 
 const CHART_COLORS = [
   '#DF4118',
@@ -66,6 +72,7 @@ const GRID_STROKE = 'var(--border)';
 export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
   const { expenses, accounts, trips, rateHistory, liveRates, budgets } = state;
   const [scopeFilter, setScopeFilter] = useState('ALL'); // 'ALL' | 'HOME' | tripId
+  const [period, setPeriod] = useState({ mode: 'all', value: '', from: '', to: '' });
 
   const scopedExpenses = useMemo(() => {
     if (scopeFilter === 'ALL') return expenses;
@@ -73,14 +80,13 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
     return expenses.filter((e) => e.tripId === scopeFilter);
   }, [expenses, scopeFilter]);
 
-  const toDisp = (usd) => convertFromUsd(usd, displayCurrency, liveRates);
+  const periodExpenses = useMemo(
+    () => filterByPeriod(scopedExpenses, period),
+    [scopedExpenses, period]
+  );
 
-  // Latest month with data or current month
-  const activeMonth = useMemo(() => {
-    if (!scopedExpenses.length) return new Date().toISOString().slice(0, 7);
-    const months = scopedExpenses.map((e) => (e.date || '').slice(0, 7)).filter(Boolean).sort();
-    return months[months.length - 1] || new Date().toISOString().slice(0, 7);
-  }, [scopedExpenses]);
+  const periodLabel = getPeriodDisplayLabel(period, t);
+  const toDisp = (usd) => convertFromUsd(usd, displayCurrency, liveRates);
 
   // 1. Net Worth (Fiat vs Crypto)
   const portfolio = useMemo(() => {
@@ -115,41 +121,45 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
     };
   }, [accounts, liveRates, displayCurrency]);
 
-  // 2. Monthly spend, income, cash flow, brecha impact, trends, categories, people
+  // 2. Period spend, income, cash flow, brecha impact, adaptive trends, categories, people
   const analytics = useMemo(() => {
-    let monthOfficialUsd = 0;
-    let monthRealUsd = 0;
-    let monthIncomeUsd = 0;
-    const byMonth = {};
+    let periodOfficialUsd = 0;
+    let periodRealUsd = 0;
+    let periodIncomeUsd = 0;
+    const byBucket = {};
     const byCategory = {};
     const byPerson = {};
-    const brechaByMonth = {};
+    const brechaByBucket = {};
 
-    scopedExpenses.forEach((e) => {
+    const getBucketKey = (dateStr) => {
+      if (!dateStr) return 'Unknown';
+      if (period.mode === 'week' || period.mode === 'month') return dateStr.slice(5); // MM-DD
+      if (period.mode === 'weeks') return getIsoWeekKey(dateStr) || dateStr.slice(0, 7);
+      return dateStr.slice(0, 7); // YYYY-MM
+    };
+
+    periodExpenses.forEach((e) => {
       const calc = computeExpenseValues(e, rateHistory, liveRates);
-      const m = (e.date || '').slice(0, 7) || 'Unknown';
+      const bucket = getBucketKey(e.date);
       const isIncome = e.type === 'income';
 
-      if (!byMonth[m]) byMonth[m] = { month: m, officialUsd: 0, realUsd: 0, incomeUsd: 0 };
+      if (!byBucket[bucket]) byBucket[bucket] = { month: bucket, officialUsd: 0, realUsd: 0, incomeUsd: 0 };
 
       if (isIncome) {
-        byMonth[m].incomeUsd += calc.officialUsd;
-        if (m === activeMonth) monthIncomeUsd += calc.officialUsd;
+        byBucket[bucket].incomeUsd += calc.officialUsd;
+        periodIncomeUsd += calc.officialUsd;
         return;
       }
 
-      byMonth[m].officialUsd += calc.officialUsd;
-      byMonth[m].realUsd += calc.realUsd;
+      byBucket[bucket].officialUsd += calc.officialUsd;
+      byBucket[bucket].realUsd += calc.realUsd;
+      periodOfficialUsd += calc.officialUsd;
+      periodRealUsd += calc.realUsd;
 
       if (e.currency === 'VES') {
-        if (!brechaByMonth[m]) brechaByMonth[m] = { month: m, bcvUsd: 0, parallelUsd: 0 };
-        brechaByMonth[m].bcvUsd += calc.officialUsd;
-        brechaByMonth[m].parallelUsd += calc.realUsd;
-      }
-
-      if (m === activeMonth) {
-        monthOfficialUsd += calc.officialUsd;
-        monthRealUsd += calc.realUsd;
+        if (!brechaByBucket[bucket]) brechaByBucket[bucket] = { month: bucket, bcvUsd: 0, parallelUsd: 0 };
+        brechaByBucket[bucket].bcvUsd += calc.officialUsd;
+        brechaByBucket[bucket].parallelUsd += calc.realUsd;
       }
 
       const cat = e.category || 'Other';
@@ -159,7 +169,7 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
       byPerson[person] = (byPerson[person] || 0) + calc.officialUsd;
     });
 
-    const monthlyTrend = Object.values(byMonth)
+    const monthlyTrend = Object.values(byBucket)
       .sort((a, b) => a.month.localeCompare(b.month))
       .map((row) => ({
         month: row.month,
@@ -168,7 +178,7 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
         real: Number(toDisp(row.realUsd).toFixed(2)),
       }));
 
-    const brechaSeries = Object.values(brechaByMonth)
+    const brechaSeries = Object.values(brechaByBucket)
       .sort((a, b) => a.month.localeCompare(b.month))
       .map((row) => ({
         month: row.month,
@@ -185,35 +195,37 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
       .map(([name, usd]) => ({ name, value: Number(toDisp(usd).toFixed(2)) }))
       .sort((a, b) => b.value - a.value);
 
-    // Budget vs Actual for activeMonth (expenses only)
-    const monthCatActual = {};
-    scopedExpenses
-      .filter((e) => e.type !== 'income' && (e.date || '').slice(0, 7) === activeMonth)
-      .forEach((e) => {
-        const calc = computeExpenseValues(e, rateHistory, liveRates);
-        const cat = e.category || 'Other';
-        monthCatActual[cat] = (monthCatActual[cat] || 0) + calc.officialUsd;
-      });
+    // Budget multiplier for selected period (Quarter = 3x, Year = 12x, Week = 0.25x, etc.)
+    const budgetMultiplier =
+      period.mode === 'quarter'
+        ? 3
+        : period.mode === 'year'
+        ? 12
+        : period.mode === 'week'
+        ? 0.25
+        : period.mode === 'weeks'
+        ? (Number(period.value) || 4) / 4
+        : 1;
 
     const budgetVsActual = budgets.map((b) => ({
       category: b.category,
-      budget: Number(toDisp(b.limitUsd).toFixed(2)),
-      actual: Number(toDisp(monthCatActual[b.category] || 0).toFixed(2)),
+      budget: Number(toDisp(b.limitUsd * budgetMultiplier).toFixed(2)),
+      actual: Number(toDisp(byCategory[b.category] || 0).toFixed(2)),
     }));
 
     return {
-      monthOfficialUsd,
-      monthRealUsd,
-      monthIncomeUsd,
-      monthNetUsd: monthIncomeUsd - monthOfficialUsd,
-      monthBrechaUsd: monthOfficialUsd - monthRealUsd,
+      monthOfficialUsd: periodOfficialUsd,
+      monthRealUsd: periodRealUsd,
+      monthIncomeUsd: periodIncomeUsd,
+      monthNetUsd: periodIncomeUsd - periodOfficialUsd,
+      monthBrechaUsd: periodOfficialUsd - periodRealUsd,
       monthlyTrend,
       brechaSeries,
       categoryData,
       personData,
       budgetVsActual,
     };
-  }, [scopedExpenses, rateHistory, liveRates, budgets, activeMonth, displayCurrency]);
+  }, [periodExpenses, period, rateHistory, liveRates, budgets, displayCurrency]);
 
   const gapPct =
     liveRates.bcvUsd > 0
@@ -236,45 +248,55 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
 
   return (
     <div>
-      {/* Scope Filter Bar */}
+      {/* Scope & Period Filter Bar */}
       <div
         style={{
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          marginBottom: 16,
-          flexWrap: 'wrap',
+          flexDirection: 'column',
+          gap: 10,
+          marginBottom: 18,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <select
-            className="select"
-            style={{ width: 'auto', minWidth: 200 }}
-            value={scopeFilter}
-            onChange={(e) => setScopeFilter(e.target.value)}
-          >
-            <option value="ALL">{t('allScopes')}</option>
-            <option value="HOME">{t('homeOnly')}</option>
-            {trips.map((tr) => (
-              <option key={tr.id} value={tr.id}>
-                {tr.emoji || '✈️'} {tr.name} ({tr.currency})
-              </option>
-            ))}
-          </select>
-          <span className="badge badge-primary">
-            {activeMonth} · {scopedExpenses.length} {t('navExpenses').toLowerCase()}
-          </span>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <select
+              className="select"
+              style={{ width: 'auto', minWidth: 180 }}
+              value={scopeFilter}
+              onChange={(e) => setScopeFilter(e.target.value)}
+            >
+              <option value="ALL">{t('allScopes')}</option>
+              <option value="HOME">{t('homeOnly')}</option>
+              {trips.map((tr) => (
+                <option key={tr.id} value={tr.id}>
+                  {tr.emoji || '✈️'} {tr.name} ({tr.currency})
+                </option>
+              ))}
+            </select>
+            <span className="badge badge-primary">
+              {periodLabel} · {periodExpenses.length} {t('navExpenses').toLowerCase()}
+            </span>
+          </div>
+
+          {/* Live Crypto & FX Mini Ticker */}
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <span className="badge">BTC ${Number(liveRates.cryptoUsd?.BTC || 0).toLocaleString()}</span>
+            <span className="badge">ETH ${Number(liveRates.cryptoUsd?.ETH || 0).toLocaleString()}</span>
+            <span className="badge badge-primary">XRP ${Number(liveRates.cryptoUsd?.XRP || 0).toFixed(2)}</span>
+            <span className="badge">1 USD = {Number(liveRates.fiatPerUsd?.EUR || 0.92).toFixed(3)} EUR</span>
+            <span className="badge">1 USD = {Number(liveRates.fiatPerUsd?.BRL || 5.85).toFixed(2)} BRL</span>
+          </div>
         </div>
 
-        {/* Live Crypto & FX Mini Ticker */}
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <span className="badge">BTC ${Number(liveRates.cryptoUsd?.BTC || 0).toLocaleString()}</span>
-          <span className="badge">ETH ${Number(liveRates.cryptoUsd?.ETH || 0).toLocaleString()}</span>
-          <span className="badge badge-primary">XRP ${Number(liveRates.cryptoUsd?.XRP || 0).toFixed(2)}</span>
-          <span className="badge">1 USD = {Number(liveRates.fiatPerUsd?.EUR || 0.92).toFixed(3)} EUR</span>
-          <span className="badge">1 USD = {Number(liveRates.fiatPerUsd?.BRL || 5.85).toFixed(2)} BRL</span>
-        </div>
+        <PeriodPicker items={scopedExpenses} period={period} onChange={setPeriod} t={t} />
       </div>
 
       {/* KPI Row */}
@@ -293,7 +315,7 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
 
         <div className="kpi-card">
           <div className="kpi-label">
-            <span>{t('monthlySpend')} ({activeMonth})</span>
+            <span>{t('periodSpend')} ({periodLabel})</span>
             <TrendingDown size={16} color="var(--accent)" />
           </div>
           <div className="kpi-value">{formatMoney(toDisp(analytics.monthOfficialUsd), displayCurrency)}</div>
@@ -378,7 +400,7 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
 
         <div className="card">
           <div className="card-header">
-            <h3 className="card-title"><BarChart3 size={17} color="var(--accent)" /> {t('chartBudgetVsActual')} ({activeMonth})</h3>
+            <h3 className="card-title"><BarChart3 size={17} color="var(--accent)" /> {t('chartBudgetVsActual')} ({periodLabel})</h3>
           </div>
           <div style={{ width: '100%', height: 265 }}>
             <ResponsiveContainer>

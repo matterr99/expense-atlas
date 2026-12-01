@@ -15,6 +15,8 @@ import {
   formatMoney,
   getLocalTodayISO,
 } from '../utils/currency';
+import { filterByPeriod } from '../utils/periodFilter';
+import PeriodPicker from './PeriodPicker';
 
 export default function RatesAndBillsView({
   state,
@@ -56,6 +58,7 @@ export default function RatesAndBillsView({
   const [newPerson, setNewPerson] = useState('');
   const [newBudgetCat, setNewBudgetCat] = useState('');
   const [newBudgetAmt, setNewBudgetAmt] = useState('');
+  const [peoplePeriod, setPeoplePeriod] = useState({ mode: 'all', value: '', from: '', to: '' });
 
   const currentMonth = getLocalTodayISO().slice(0, 7);
   const toDisp = (usd) => convertFromUsd(usd, displayCurrency, liveRates);
@@ -70,7 +73,7 @@ export default function RatesAndBillsView({
   const personTotals = useMemo(() => {
     const map = {};
     people.forEach((p) => (map[p] = { name: p, count: 0, officialUsd: 0, realUsd: 0 }));
-    expenses.forEach((e) => {
+    filterByPeriod(expenses, peoplePeriod).forEach((e) => {
       if (e.type === 'income') return;
       const p = e.person || 'Home / General';
       if (!map[p]) map[p] = { name: p, count: 0, officialUsd: 0, realUsd: 0 };
@@ -80,7 +83,20 @@ export default function RatesAndBillsView({
       map[p].realUsd += c.realUsd;
     });
     return Object.values(map).sort((a, b) => b.officialUsd - a.officialUsd);
-  }, [people, expenses, rateHistory, liveRates]);
+  }, [people, expenses, peoplePeriod, rateHistory, liveRates]);
+
+  const peopleGrandTotal = useMemo(
+    () =>
+      personTotals.reduce(
+        (acc, p) => ({
+          count: acc.count + p.count,
+          officialUsd: acc.officialUsd + p.officialUsd,
+          realUsd: acc.realUsd + p.realUsd,
+        }),
+        { count: 0, officialUsd: 0, realUsd: 0 }
+      ),
+    [personTotals]
+  );
 
   function handleSaveRate(e) {
     e.preventDefault();
@@ -274,6 +290,9 @@ export default function RatesAndBillsView({
           <div className="card-header">
             <h3 className="card-title"><Users size={17} color="var(--accent)" /> {t('peopleTitle')}</h3>
           </div>
+          <div style={{ marginBottom: 12 }}>
+            <PeriodPicker items={expenses} period={peoplePeriod} onChange={setPeoplePeriod} t={t} />
+          </div>
           <div className="table-wrap" style={{ marginBottom: 12 }}>
             <table className="tx-table tx-compact">
               <colgroup>
@@ -300,6 +319,14 @@ export default function RatesAndBillsView({
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr style={{ background: 'rgba(83, 55, 37, 0.2)', borderTop: '1px solid var(--border-strong)' }}>
+                  <td style={{ fontWeight: 700, fontFamily: 'var(--font-mono)', textTransform: 'uppercase', fontSize: '0.75rem' }}>Total</td>
+                  <td className="num" style={{ fontWeight: 700 }}>{peopleGrandTotal.count}</td>
+                  <td className="num" style={{ fontWeight: 700 }}>{formatMoney(toDisp(peopleGrandTotal.officialUsd), displayCurrency)}</td>
+                  <td className="num" style={{ fontWeight: 700, color: 'var(--accent)' }}>{formatMoney(toDisp(peopleGrandTotal.realUsd), displayCurrency)}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>

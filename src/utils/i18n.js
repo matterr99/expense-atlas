@@ -35,6 +35,23 @@ export const TRANSLATIONS = {
     taxIgtfTitle: 'Venezuela IGTF (3%) Quick Calculator',
     taxLogPayment: 'Log Tax Payment',
 
+    // Period Picker & Table Footer Totals
+    periodLabel: 'Time Period',
+    periodAll: 'All',
+    periodWeek: 'Week',
+    periodWeeks: 'Weeks',
+    periodMonth: 'Month',
+    periodQuarter: 'Quarter',
+    periodYear: 'Year',
+    periodCustom: 'Range',
+    periodLast: 'Last',
+    periodWeeksUnit: 'Weeks',
+    periodSpend: 'Period Spend',
+    tableTotalsTitle: 'Period Totals',
+    totalIncomeLabel: 'Total Earnings',
+    totalExpensesLabel: 'Total Expenses',
+    netBalanceLabel: 'Net Balance',
+
     // Top bar
     displayIn: 'Display',
     loadDemo: 'Load Demo Data',
@@ -231,6 +248,23 @@ export const TRANSLATIONS = {
     taxEffectiveRate: 'Tasa Efectiva',
     taxIgtfTitle: 'Calculadora Rápida IGTF Venezuela (3%)',
     taxLogPayment: 'Registrar Pago de Impuesto',
+
+    // Period Picker & Table Footer Totals
+    periodLabel: 'Período de Tiempo',
+    periodAll: 'Todo',
+    periodWeek: 'Semana',
+    periodWeeks: 'Semanas',
+    periodMonth: 'Mes',
+    periodQuarter: 'Trimestre',
+    periodYear: 'Año',
+    periodCustom: 'Rango',
+    periodLast: 'Últimas',
+    periodWeeksUnit: 'Semanas',
+    periodSpend: 'Gasto del Período',
+    tableTotalsTitle: 'Totales del Período',
+    totalIncomeLabel: 'Total Ingresos',
+    totalExpensesLabel: 'Total Gastos',
+    netBalanceLabel: 'Balance Neto',
 
     // Top bar
     displayIn: 'Ver en',
