@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Peer from 'peerjs';
 import { Camera, Image as ImageIcon, CheckCircle2, Wifi, Globe, Loader2, AlertCircle } from 'lucide-react';
+import { createTranslator } from '../utils/i18n';
 
 /**
  * Compress/resize large phone photos while keeping Pago Móvil / transfer screenshots sharp for OCR.
@@ -38,7 +39,9 @@ function compressImageFile(file, maxDim = 1280) {
   });
 }
 
-export default function MobileSenderView({ mode, peerId }) {
+export default function MobileSenderView({ mode, peerId, initialLang = 'en' }) {
+  const [lang, setLang] = useState(initialLang === 'es' ? 'es' : 'en');
+  const t = useMemo(() => createTranslator(lang), [lang]);
   const [status, setStatus] = useState(mode === 'local' ? 'ready' : 'connecting'); // 'connecting' | 'ready' | 'error'
   const [errorMsg, setErrorMsg] = useState('');
   const [sending, setSending] = useState(false);
@@ -166,31 +169,37 @@ export default function MobileSenderView({ mode, peerId }) {
       }}
     >
       <div className="card" style={{ textAlign: 'center', marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
+          <div className="pill-group">
+            <button type="button" className={`pill-btn ${lang === 'en' ? 'active' : ''}`} onClick={() => setLang('en')}>EN</button>
+            <button type="button" className={`pill-btn ${lang === 'es' ? 'active' : ''}`} onClick={() => setLang('es')}>ES</button>
+          </div>
+        </div>
         <div
           className="brand-icon"
-          style={{ width: 48, height: 48, margin: '0 auto 10px', borderRadius: 14 }}
+          style={{ width: 48, height: 48, margin: '0 auto 10px', borderRadius: 6 }}
         >
           {mode === 'local' ? <Wifi size={24} /> : <Globe size={24} />}
         </div>
-        <h2 style={{ margin: '0 0 6px', fontSize: '1.25rem' }}>Expense Atlas · Mobile Sender</h2>
+        <h2 style={{ margin: '0 0 6px', fontSize: '1.25rem' }}>{t('mobileTitle')}</h2>
         <p style={{ margin: '0 0 14px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-          Send Pago Móvil screenshots, bank transfers, or receipt photos directly to your desktop OCR scanner.
+          {t('mobileSubtitle')}
         </p>
 
         {status === 'connecting' && (
           <div className="badge badge-warning" style={{ padding: '7px 12px', fontSize: '0.82rem' }}>
-            <Loader2 size={14} /> Connecting to desktop...
+            <Loader2 size={14} /> {t('mobileConnecting')}
           </div>
         )}
         {status === 'ready' && (
           <div className="badge badge-success" style={{ padding: '7px 12px', fontSize: '0.82rem' }}>
             <CheckCircle2 size={14} />{' '}
-            {mode === 'local' ? 'Connected via Local Wi-Fi' : 'Connected P2P to Desktop'}
+            {mode === 'local' ? t('mobileConnectedWifi') : t('mobileConnectedP2p')}
           </div>
         )}
         {status === 'error' && (
           <div className="badge badge-danger" style={{ padding: '7px 12px', fontSize: '0.82rem' }}>
-            <AlertCircle size={14} /> {errorMsg || 'Disconnected'}
+            <AlertCircle size={14} /> {errorMsg || t('mobileDisconnected')}
           </div>
         )}
       </div>
@@ -213,10 +222,10 @@ export default function MobileSenderView({ mode, peerId }) {
           className="btn btn-primary"
           disabled={status !== 'ready' || sending}
           onClick={() => galleryRef.current?.click()}
-          style={{ padding: '16px 18px', fontSize: '0.98rem', borderRadius: 14 }}
+          style={{ padding: '16px 18px', fontSize: '0.95rem' }}
         >
           <ImageIcon size={20} />
-          {sending ? 'Sending...' : 'Pick Screenshot (Pago Móvil / Transfer)'}
+          {sending ? t('mobileSending') : t('mobilePickScreenshot')}
         </button>
 
         <input
@@ -235,10 +244,10 @@ export default function MobileSenderView({ mode, peerId }) {
           className="btn"
           disabled={status !== 'ready' || sending}
           onClick={() => cameraRef.current?.click()}
-          style={{ padding: '15px 18px', fontSize: '0.96rem', borderRadius: 14 }}
+          style={{ padding: '15px 18px', fontSize: '0.93rem' }}
         >
           <Camera size={20} />
-          Take Photo of Receipt
+          {t('mobileTakePhoto')}
         </button>
       </div>
 
@@ -251,7 +260,7 @@ export default function MobileSenderView({ mode, peerId }) {
       {sentItems.length > 0 && (
         <div className="card">
           <div className="card-header" style={{ marginBottom: 10 }}>
-            <h3 className="card-title">Sent to Desktop ({sentItems.length})</h3>
+            <h3 className="card-title">{t('mobileSentToDesktop')} ({sentItems.length})</h3>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
             {sentItems.map((item) => (
@@ -259,7 +268,7 @@ export default function MobileSenderView({ mode, peerId }) {
                 key={item.id}
                 style={{
                   position: 'relative',
-                  borderRadius: 8,
+                  borderRadius: 4,
                   overflow: 'hidden',
                   border: '1px solid var(--border)',
                 }}
@@ -274,15 +283,15 @@ export default function MobileSenderView({ mode, peerId }) {
                     position: 'absolute',
                     bottom: 4,
                     right: 4,
-                    background: 'var(--success)',
+                    background: 'var(--primary)',
                     color: '#fff',
-                    borderRadius: 999,
+                    borderRadius: 2,
                     padding: '2px 6px',
                     fontSize: '0.68rem',
                     fontWeight: 700,
                   }}
                 >
-                  ✓ Sent
+                  ✓ {t('mobileSentBadge')}
                 </span>
               </div>
             ))}

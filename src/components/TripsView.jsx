@@ -287,7 +287,7 @@ export default function TripsView({
                       {formatMoney(toDisp(tripStats.remainingUsd), displayCurrency)}
                     </div>
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      Budget: {formatMoney(activeTrip.budget, activeTrip.currency)}
+                      {t('tripBudgetPrefix')}: {formatMoney(activeTrip.budget, activeTrip.currency)}
                     </div>
                   </div>
 
@@ -297,13 +297,13 @@ export default function TripsView({
                       {formatMoney(toDisp(tripStats.dailyAvgUsd), displayCurrency)}
                     </div>
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {tripStats.tripExps.length} transactions
+                      {tripStats.tripExps.length} {t('tripTransactions')}
                     </div>
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: 5 }}>
-                  <span>Budget Usage</span>
+                  <span>{t('tripBudgetUsage')}</span>
                   <strong>{tripStats.pct.toFixed(1)}%</strong>
                 </div>
                 <div className="progress-track">

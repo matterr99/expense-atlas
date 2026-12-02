@@ -106,7 +106,7 @@ function extractReceiptCandidates(rawText) {
   return { currency, date, amounts: nums.slice(0, 10), suggestedDesc };
 }
 
-export default function OcrScannerView({ t, onSendToExpense }) {
+export default function OcrScannerView({ lang = 'en', t, onSendToExpense }) {
   const [imageUrl, setImageUrl] = useState('');
   const [scanning, setScanning] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -270,13 +270,14 @@ export default function OcrScannerView({ t, onSendToExpense }) {
     }
   }, [phoneQueue]);
 
-  // Generate QR code whenever mode / peerId / localServerInfo changes
+  // Generate QR code whenever mode / peerId / localServerInfo / lang changes
   useEffect(() => {
     let url = '';
     if (qrMode === 'local' && localServerInfo?.mobileUrl) {
-      url = localServerInfo.mobileUrl;
+      const sep = localServerInfo.mobileUrl.includes('?') ? '&' : '?';
+      url = `${localServerInfo.mobileUrl}${sep}lang=${encodeURIComponent(lang)}`;
     } else if (qrMode === 'webrtc' && peerId) {
-      url = `${window.location.origin}${window.location.pathname}?mobilePeer=${encodeURIComponent(peerId)}`;
+      url = `${window.location.origin}${window.location.pathname}?mobilePeer=${encodeURIComponent(peerId)}&lang=${encodeURIComponent(lang)}`;
     }
     setShareUrl(url);
     if (!url) {
@@ -286,7 +287,7 @@ export default function OcrScannerView({ t, onSendToExpense }) {
     QRCode.toDataURL(url, { width: 190, margin: 1 })
       .then((dataUrl) => setQrDataUrl(dataUrl))
       .catch(() => setQrDataUrl(''));
-  }, [qrMode, peerId, localServerInfo]);
+  }, [qrMode, peerId, localServerInfo, lang]);
 
   async function processImageSource(source, isBlobFile = true) {
     if (!source) return;
@@ -363,7 +364,7 @@ export default function OcrScannerView({ t, onSendToExpense }) {
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-header" style={{ marginBottom: 12 }}>
           <h3 className="card-title">
-            <QrCode size={18} color="var(--primary)" /> Send Pago Móvil Screenshots or Receipt Photos from Phone
+            <QrCode size={18} color="var(--primary)" /> {t('qrSectionTitle')}
           </h3>
           <div className="pill-group">
             <button
@@ -372,7 +373,7 @@ export default function OcrScannerView({ t, onSendToExpense }) {
               onClick={() => setQrMode('webrtc')}
             >
               <Globe size={12} style={{ marginRight: 4, verticalAlign: '-1px' }} />
-              P2P QR (Online)
+              {t('qrModeOnline')}
             </button>
             <button
               type="button"
@@ -380,7 +381,7 @@ export default function OcrScannerView({ t, onSendToExpense }) {
               onClick={() => setQrMode('local')}
             >
               <Wifi size={12} style={{ marginRight: 4, verticalAlign: '-1px' }} />
-              Wi-Fi {localServerInfo ? '● Ready' : '(Offline)'}
+              {t('qrModeWifi')} {localServerInfo ? `● ${t('qrModeReady')}` : t('qrModeOffline')}
             </button>
           </div>
         </div>
@@ -391,7 +392,7 @@ export default function OcrScannerView({ t, onSendToExpense }) {
             style={{
               width: 170,
               height: 170,
-              borderRadius: 12,
+              borderRadius: 6,
               border: '1px solid var(--border)',
               background: '#fff',
               display: 'grid',
@@ -405,10 +406,10 @@ export default function OcrScannerView({ t, onSendToExpense }) {
             ) : (
               <div style={{ fontSize: '0.75rem', color: '#64748b', textAlign: 'center', padding: 10 }}>
                 {qrMode === 'local' && !localServerInfo
-                  ? 'Run serve-linux.py or serve-windows.ps1 to enable Local Wi-Fi mode'
+                  ? t('qrWifiHelpDesc')
                   : peerError
                   ? peerError
-                  : 'Generating QR...'}
+                  : t('qrGenerating')}
               </div>
             )}
           </div>
@@ -418,19 +419,19 @@ export default function OcrScannerView({ t, onSendToExpense }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <Smartphone size={16} color="var(--accent)" />
               <strong style={{ fontSize: '0.92rem' }}>
-                Scan with your phone camera to send Pago Móvil / Bizum / bank screenshots or camera photos
+                {t('qrScanHeadline')}
               </strong>
             </div>
             <p style={{ margin: 0, fontSize: '0.83rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
               {qrMode === 'webrtc'
-                ? 'Peer-to-Peer WebRTC mode works directly on GitHub Pages with no backend server. Your phone sends screenshots straight to this browser tab.'
+                ? t('qrWebrtcDesc')
                 : localServerInfo
-                ? `Local Wi-Fi server detected at ${localServerInfo.mobileUrl}. Works 100% offline on your home Wi-Fi.`
-                : 'To use 100% offline Local Wi-Fi mode, start the app with serve-linux.py (Linux) or serve-windows.ps1 (Windows).'}
+                ? `${t('qrWifiReadyDesc')} (${localServerInfo.mobileUrl})`
+                : t('qrWifiHelpDesc')}
             </p>
             {qrMode === 'webrtc' && isLocalhost && (
               <div className="badge badge-warning" style={{ padding: '6px 10px', whiteSpace: 'normal' }}>
-                Note: You are viewing on localhost — your phone cannot open localhost directly. Use GitHub Pages, open via your PC&apos;s LAN IP (npm run dev -- --host), or run serve-linux.py for Local Wi-Fi mode.
+                {t('qrLocalhostWarn')}
               </div>
             )}
 
@@ -438,17 +439,17 @@ export default function OcrScannerView({ t, onSendToExpense }) {
               {qrMode === 'webrtc' && !peerError && (
                 <span className={`badge ${peerConnected ? 'badge-success' : 'badge-primary'}`}>
                   {peerConnected ? <CheckCircle2 size={12} /> : <Loader2 size={12} />}
-                  {peerConnected ? 'Phone Connected — Ready to Receive' : 'Waiting for phone to scan QR...'}
+                  {peerConnected ? t('qrConnected') : t('qrWaiting')}
                 </span>
               )}
               {qrMode === 'webrtc' && peerError && (
                 <button type="button" className="btn btn-sm" onClick={() => setPeerNonce((n) => n + 1)}>
-                  Retry P2P QR
+                  {t('qrRetry')}
                 </button>
               )}
               {shareUrl && (
                 <button type="button" className="btn btn-sm" onClick={handleCopyLink}>
-                  <Copy size={13} /> {copied ? 'Copied!' : 'Copy Phone Link'}
+                  <Copy size={13} /> {copied ? t('qrCopied') : t('qrCopyLink')}
                 </button>
               )}
             </div>
@@ -459,10 +460,10 @@ export default function OcrScannerView({ t, onSendToExpense }) {
             <div style={{ flex: '1 1 240px', borderLeft: '1px solid var(--border)', paddingLeft: 14 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-                  Received from Phone ({phoneQueue.length}) — click to scan
+                  {t('qrReceivedTitle')} ({phoneQueue.length}) — {t('qrClickToScan')}
                 </span>
                 <button type="button" className="btn btn-sm" onClick={() => setPhoneQueue([])}>
-                  Clear
+                  {t('qrClear')}
                 </button>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -544,7 +545,7 @@ export default function OcrScannerView({ t, onSendToExpense }) {
                   fileRef.current?.click();
                 }}
               >
-                <ImageIcon size={14} /> Upload Screenshot / Image
+                <ImageIcon size={14} /> {t('ocrUploadBtn')}
               </button>
               <button
                 type="button"
@@ -554,7 +555,7 @@ export default function OcrScannerView({ t, onSendToExpense }) {
                   cameraRef.current?.click();
                 }}
               >
-                <Camera size={14} /> Use Camera
+                <Camera size={14} /> {t('ocrCameraBtn')}
               </button>
             </div>
           </div>

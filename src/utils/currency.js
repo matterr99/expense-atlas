@@ -194,7 +194,10 @@ export function computeExpenseValues(expense, rateHistory = [], liveRates = DEFA
       officialUsd = appliedRate > 0 ? numericAmount / appliedRate : 0;
     }
 
-    const parallelRate = Number(expense.parallelRateSnapshot) || dayRates.parallelUsd || appliedRate;
+    const parallelRate =
+      rateType === 'parallel' && appliedRate > 0
+        ? appliedRate
+        : Number(expense.parallelRateSnapshot) || dayRates.parallelUsd || appliedRate;
     const realUsd = parallelRate > 0 ? numericAmount / parallelRate : officialUsd;
 
     return {

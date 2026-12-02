@@ -164,7 +164,7 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
             value={yearFilter}
             onChange={(e) => setYearFilter(e.target.value)}
           >
-            <option value="ALL">All Years</option>
+            <option value="ALL">{t('allYears')}</option>
             {years.map((y) => (
               <option key={y} value={y}>{y}</option>
             ))}
@@ -232,7 +232,7 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
           <div className="kpi-value" style={{ color: 'var(--accent)' }}>
             {formatMoney(toDisp(summary.taxesPaidUsd), displayCurrency)}
           </div>
-          <div className="kpi-sub">{summary.paidPct.toFixed(0)}% of estimate covered</div>
+          <div className="kpi-sub">{summary.paidPct.toFixed(0)}% {t('taxCoveredSuffix')}</div>
         </div>
 
         <div className="kpi-card">
@@ -270,7 +270,7 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
 
           {preset === 'vzla_islr' && (
             <div className="field" style={{ marginBottom: 12 }}>
-              <label>Estimated Effective ISLR Rate (%)</label>
+              <label>{t('taxVzlaRateLabel')}</label>
               <input
                 type="number"
                 step="0.5"
@@ -281,14 +281,14 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
                 onChange={(e) => setVzlaRatePct(e.target.value)}
               />
               <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                Tip: Venezuela ISLR (Tarifa Nº 1) ranges from 6% to 34% depending on Unidad Tributaria brackets. Set your target effective % here to track how much to reserve.
+                {t('taxVzlaRateTip')}
               </span>
             </div>
           )}
 
           {preset === 'custom' && (
             <div className="field" style={{ marginBottom: 12 }}>
-              <label>Custom Tax Set-Aside Rate (%)</label>
+              <label>{t('taxCustomRateLabel')}</label>
               <input
                 type="number"
                 step="0.5"
@@ -306,9 +306,9 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
               <table>
                 <thead>
                   <tr>
-                    <th>Bracket</th>
-                    <th className="num">Taxable Slice</th>
-                    <th className="num">Est. Tax</th>
+                    <th>{t('taxBracket')}</th>
+                    <th className="num">{t('taxSlice')}</th>
+                    <th className="num">{t('taxEstCol')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -333,10 +333,10 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
             <h3 className="card-title"><Calculator size={17} color="var(--accent)" /> {t('taxIgtfTitle')}</h3>
           </div>
           <p style={{ marginTop: 0, fontSize: '0.83rem', color: 'var(--text-muted)' }}>
-            Calculate the 3% IGTF surcharge when paying in foreign cash/divisas (USD/EUR) in Venezuela.
+            {t('taxIgtfDesc')}
           </p>
           <div className="field" style={{ marginBottom: 14 }}>
-            <label>Payment Amount (USD / EUR)</label>
+            <label>{t('taxIgtfInput')}</label>
             <input
               type="number"
               step="any"
@@ -347,7 +347,7 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
           </div>
           <div className="calc-grid-3">
             <div style={{ padding: 10, borderRadius: 'var(--radius-sm)', background: 'var(--bg-subtle)' }}>
-              <div className="kpi-label">Base</div>
+              <div className="kpi-label">{t('taxBase')}</div>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.05rem', fontWeight: 700 }}>${igtfNum.toFixed(2)}</div>
             </div>
             <div style={{ padding: 10, borderRadius: 'var(--radius-sm)', background: 'var(--primary-soft)' }}>
@@ -355,7 +355,7 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.05rem', fontWeight: 700, color: 'var(--primary)' }}>+${igtfFee.toFixed(2)}</div>
             </div>
             <div style={{ padding: 10, borderRadius: 'var(--radius-sm)', background: 'var(--bg-subtle)' }}>
-              <div className="kpi-label">Total</div>
+              <div className="kpi-label">{t('taxTotal')}</div>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.05rem', fontWeight: 700 }}>${(igtfNum + igtfFee).toFixed(2)}</div>
             </div>
           </div>
@@ -365,11 +365,11 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
       {/* Audit Trail: Tax Payments & Deductible Expenses */}
       <div className="card">
         <div className="card-header">
-          <h3 className="card-title"><CheckCircle2 size={17} color="var(--accent)" /> Tax Payments & Deductible Expenses ({yearFilter})</h3>
+          <h3 className="card-title"><CheckCircle2 size={17} color="var(--accent)" /> {t('taxAuditTitle')} ({yearFilter})</h3>
         </div>
         {summary.taxRecords.length === 0 ? (
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>
-            No tax payments or deductible expenses logged yet. Log a payment with the button above, or check &quot;Tax-deductible expense&quot; when adding medical/work expenses.
+            {t('taxNoRecords')}
           </p>
         ) : (
           <div className="table-wrap">
@@ -384,7 +384,7 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
               <thead>
                 <tr>
                   <th>{t('date')}</th>
-                  <th>Type</th>
+                  <th>{t('txType')}</th>
                   <th>{t('category')}</th>
                   <th>{t('description')}</th>
                   <th className="num">{t('valueInDisplay')} ({displayCurrency})</th>
@@ -396,7 +396,7 @@ export default function TaxesView({ state, displayCurrency, t, onLogTaxPayment }
                     <td>{r.date}</td>
                     <td>
                       <span className={`badge ${r.kind === 'paid' ? 'badge-primary' : 'badge-success'}`}>
-                        {r.kind === 'paid' ? 'Tax Paid' : 'Deductible'}
+                        {r.kind === 'paid' ? t('taxPaidBadge') : t('taxDeductibleBadge')}
                       </span>
                     </td>
                     <td>{r.category}</td>

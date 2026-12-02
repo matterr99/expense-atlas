@@ -111,6 +111,7 @@ export default function App() {
   const urlParams = new URLSearchParams(window.location.search);
   const mobilePeer = urlParams.get('mobilePeer');
   const mobileLocal = urlParams.get('mobileLocal') === '1';
+  const mobileLangParam = urlParams.get('lang');
 
   const [state, setState] = useState(loadInitialState);
   const [undoStack, setUndoStack] = useState([]);
@@ -520,10 +521,10 @@ export default function App() {
   ];
 
   if (mobilePeer) {
-    return <MobileSenderView mode="webrtc" peerId={mobilePeer} />;
+    return <MobileSenderView mode="webrtc" peerId={mobilePeer} initialLang={mobileLangParam || lang} />;
   }
   if (mobileLocal) {
-    return <MobileSenderView mode="local" peerId="" />;
+    return <MobileSenderView mode="local" peerId="" initialLang={mobileLangParam || lang} />;
   }
 
   return (
@@ -808,6 +809,7 @@ export default function App() {
 
               {tab === 'scanner' && (
                 <OcrScannerView
+                  lang={lang}
                   t={t}
                   onSendToExpense={(prefill) => {
                     setEditingExpense(prefill);

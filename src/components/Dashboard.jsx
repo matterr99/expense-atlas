@@ -334,8 +334,38 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
             <span>{t('vzlaRates')}</span>
             <ArrowLeftRight size={16} color="var(--warning)" />
           </div>
-          <div className="kpi-value" style={{ fontSize: '1.25rem' }}>
-            BCV {liveRates.bcvUsd.toFixed(2)} · Par {liveRates.parallelUsd.toFixed(2)}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+              gap: 6,
+              marginTop: 2,
+            }}
+          >
+            <div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                BCV USD
+              </div>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 700, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+                {liveRates.bcvUsd.toFixed(2)}
+              </div>
+            </div>
+            <div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                BCV EUR
+              </div>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 700, color: 'var(--accent)', fontVariantNumeric: 'tabular-nums' }}>
+                {liveRates.bcvEur.toFixed(2)}
+              </div>
+            </div>
+            <div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                USDT / Par
+              </div>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 700, color: 'var(--primary)', fontVariantNumeric: 'tabular-nums' }}>
+                {liveRates.parallelUsd.toFixed(2)}
+              </div>
+            </div>
           </div>
           <div className="kpi-sub">
             <span className="badge badge-warning">{t('gapLabel')}: +{gapPct}%</span>

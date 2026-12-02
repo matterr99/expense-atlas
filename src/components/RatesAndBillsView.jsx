@@ -174,7 +174,7 @@ export default function RatesAndBillsView({
           </div>
           {brechaSaved > 0 && (
             <div className="badge badge-success" style={{ width: '100%', justifyContent: 'center', padding: '8px 10px' }}>
-              {t('brechaSavedText')}: ${brechaSaved.toFixed(2)} ({brechaPct}% cheaper in real USDT)
+              {t('brechaSavedText')}: ${brechaSaved.toFixed(2)} ({brechaPct}% {t('cheaperInUsdt')})
             </div>
           )}
         </div>
@@ -269,7 +269,7 @@ export default function RatesAndBillsView({
             <input
               className="input"
               style={{ flex: '1 1 130px' }}
-              placeholder="Bill name (e.g. Fibex)"
+              placeholder={t('billNamePlaceholder')}
               value={newBill.description}
               onChange={(e) => setNewBill({ ...newBill, description: e.target.value })}
             />
@@ -332,7 +332,7 @@ export default function RatesAndBillsView({
           <div style={{ display: 'flex', gap: 6 }}>
             <input
               className="input"
-              placeholder="Add person name..."
+              placeholder={t('addPersonPlaceholder')}
               value={newPerson}
               onChange={(e) => setNewPerson(e.target.value)}
             />
@@ -392,7 +392,7 @@ export default function RatesAndBillsView({
             value={newBudgetAmt}
             onChange={(e) => setNewBudgetAmt(e.target.value)}
           />
-          <button type="submit" className="btn btn-sm btn-primary"><Plus size={14} /> Save Budget</button>
+          <button type="submit" className="btn btn-sm btn-primary"><Plus size={14} /> {t('saveBudget')}</button>
         </form>
       </div>
     </div>

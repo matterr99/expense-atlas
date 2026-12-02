@@ -5,6 +5,7 @@ import {
   computeExpenseValues,
   convertFromUsd,
   formatMoney,
+  getAssetMeta,
   getLocalTodayISO,
   getRatesForDate,
 } from '../utils/currency';
@@ -48,27 +49,47 @@ export default function ExpenseModal({
     splitWith: people[1] || 'Partner',
   });
 
+  function getDefaultVesRate(rateType, dateStr) {
+    const d = getRatesForDate(dateStr, rateHistory, liveRates);
+    if (rateType === 'bcvEur') return d.bcvEur;
+    if (rateType === 'parallel') return d.parallelUsd;
+    return d.bcvUsd;
+  }
+
   useEffect(() => {
     if (!open) return;
     if (initialExpense) {
       const cur = initialExpense.currency || 'USD';
       const txType = initialExpense.type === 'income' ? 'income' : 'expense';
+      const dt = initialExpense.date || getLocalTodayISO();
+      const rt =
+        cur === 'VES'
+          ? initialExpense.rateType && initialExpense.rateType !== 'custom'
+            ? initialExpense.rateType
+            : 'bcvUsd'
+          : initialExpense.rateType || 'live';
       const defaultAcc =
         initialExpense.accountId !== undefined
           ? initialExpense.accountId
           : !initialExpense.id
           ? accounts.find((a) => a.currency === cur)?.id || ''
           : '';
+      const initialRateVal =
+        initialExpense.customRate !== undefined && initialExpense.customRate !== ''
+          ? String(initialExpense.customRate)
+          : cur === 'VES'
+          ? String(getDefaultVesRate(rt, dt))
+          : '';
       setForm({
         id: initialExpense.id,
         type: txType,
-        date: initialExpense.date || getLocalTodayISO(),
+        date: dt,
         category: initialExpense.category || (txType === 'income' ? INCOME_CATEGORIES[0] : categories[0] || 'Groceries'),
         description: initialExpense.description || '',
         amountExpr: String(initialExpense.amountExpr ?? ''),
         currency: cur,
-        rateType: initialExpense.rateType || (cur === 'VES' ? 'bcvUsd' : 'live'),
-        customRate: initialExpense.customRate ?? '',
+        rateType: rt,
+        customRate: initialRateVal,
         accountId: defaultAcc,
         person: initialExpense.person || people[0] || 'Home / General',
         tripId: initialExpense.tripId || '',
@@ -77,15 +98,16 @@ export default function ExpenseModal({
         splitWith: people.find((p) => p !== (initialExpense.person || people[0])) || people[0] || 'Partner',
       });
     } else {
+      const today = getLocalTodayISO();
       setForm({
         type: 'expense',
-        date: getLocalTodayISO(),
+        date: today,
         category: categories[0] || 'Groceries',
         description: '',
         amountExpr: '',
         currency: 'VES',
         rateType: 'bcvUsd',
-        customRate: '',
+        customRate: String(getDefaultVesRate('bcvUsd', today)),
         accountId: accounts.find((a) => a.currency === 'VES')?.id || '',
         person: people[0] || 'Home / General',
         tripId: '',
@@ -114,7 +136,7 @@ export default function ExpenseModal({
   const previewCalc = computeExpenseValues(
     {
       ...form,
-      customRate: form.rateType === 'custom' ? form.customRate : '',
+      customRate: form.customRate !== '' ? Number(form.customRate) : '',
     },
     rateHistory,
     liveRates
@@ -128,8 +150,27 @@ export default function ExpenseModal({
       ...prev,
       currency: newCurrency,
       rateType: newCurrency === 'VES' ? 'bcvUsd' : 'live',
-      customRate: '',
+      customRate: newCurrency === 'VES' ? String(getDefaultVesRate('bcvUsd', prev.date)) : '',
       accountId: matchingAcc ? matchingAcc.id : prev.accountId,
+    }));
+  }
+
+  function handleDateChange(newDate) {
+    setForm((prev) => ({
+      ...prev,
+      date: newDate,
+      customRate:
+        prev.currency === 'VES'
+          ? String(getDefaultVesRate(prev.rateType, newDate))
+          : prev.customRate,
+    }));
+  }
+
+  function handleRateTypeChange(newRateType) {
+    setForm((prev) => ({
+      ...prev,
+      rateType: newRateType,
+      customRate: String(getDefaultVesRate(newRateType, prev.date)),
     }));
   }
 
@@ -142,6 +183,7 @@ export default function ExpenseModal({
         tripId: newTripId,
         currency: tr.currency,
         rateType: tr.currency === 'VES' ? 'bcvUsd' : 'live',
+        customRate: tr.currency === 'VES' ? String(getDefaultVesRate('bcvUsd', prev.date)) : '',
         accountId: matchingAcc ? matchingAcc.id : prev.accountId,
       }));
     } else {
@@ -153,6 +195,8 @@ export default function ExpenseModal({
     e.preventDefault();
     if (!numericAmt || numericAmt <= 0) return;
 
+    const parsedManualRate = form.customRate !== '' && Number(form.customRate) > 0 ? Number(form.customRate) : '';
+
     const basePayload = {
       id: form.id || `exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       type: form.type === 'income' ? 'income' : 'expense',
@@ -161,16 +205,17 @@ export default function ExpenseModal({
       description: form.description.trim(),
       amountExpr: form.amountExpr.trim(),
       currency: form.currency,
-      rateType: form.currency === 'VES' ? form.rateType : form.customRate ? 'custom' : 'live',
+      rateType: form.currency === 'VES' ? form.rateType : parsedManualRate ? 'custom' : 'live',
       customRate:
-        form.rateType === 'custom' && form.customRate
-          ? Number(form.customRate)
-          : form.currency === 'VES'
-          ? previewCalc.appliedRate
-          : form.customRate
-          ? Number(form.customRate)
-          : '',
-      parallelRateSnapshot: form.currency === 'VES' ? dayRates.parallelUsd : null,
+        form.currency === 'VES'
+          ? parsedManualRate || previewCalc.appliedRate
+          : parsedManualRate,
+      parallelRateSnapshot:
+        form.currency === 'VES'
+          ? form.rateType === 'parallel' && parsedManualRate
+            ? parsedManualRate
+            : dayRates.parallelUsd
+          : null,
       accountId: form.accountId || '',
       person: form.person || 'Home / General',
       tripId: form.type === 'income' ? '' : form.tripId || '',
@@ -261,7 +306,7 @@ export default function ExpenseModal({
                 type="date"
                 className="input"
                 value={form.date}
-                onChange={(e) => setForm({ ...form, date: e.target.value })}
+                onChange={(e) => handleDateChange(e.target.value)}
                 required
               />
             </div>
@@ -322,30 +367,55 @@ export default function ExpenseModal({
                   <select
                     className="select"
                     value={form.rateType}
-                    onChange={(e) => setForm({ ...form, rateType: e.target.value })}
+                    onChange={(e) => handleRateTypeChange(e.target.value)}
                   >
                     <option value="bcvUsd">BCV USD ({dayRates.bcvUsd.toFixed(2)} Bs/$)</option>
                     <option value="bcvEur">BCV EUR ({dayRates.bcvEur.toFixed(2)} Bs/€)</option>
-                    <option value="parallel">Parallel / USDT ({dayRates.parallelUsd.toFixed(2)} Bs/$)</option>
-                    <option value="custom">Custom Rate</option>
+                    <option value="parallel">USDT / Parallel ({dayRates.parallelUsd.toFixed(2)} Bs/USDT)</option>
                   </select>
                 </div>
 
-                {form.rateType === 'custom' && (
-                  <div className="field">
-                    <label>{t('customRate')}</label>
-                    <input
-                      type="number"
-                      step="any"
-                      className="input"
-                      placeholder={String(dayRates.bcvUsd)}
-                      value={form.customRate}
-                      onChange={(e) => setForm({ ...form, customRate: e.target.value })}
-                      required
-                    />
-                  </div>
-                )}
+                <div className="field">
+                  <label>
+                    {form.rateType === 'bcvEur'
+                      ? 'Rate (Bs / €)'
+                      : form.rateType === 'parallel'
+                      ? 'Rate (Bs / USDT)'
+                      : 'Rate (Bs / $)'}
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    className="input"
+                    placeholder={String(getDefaultVesRate(form.rateType, form.date))}
+                    value={form.customRate}
+                    onChange={(e) => setForm({ ...form, customRate: e.target.value })}
+                    required
+                  />
+                </div>
               </>
+            )}
+
+            {form.currency !== 'VES' && form.currency !== 'USD' && form.currency !== 'USDT' && (
+              <div className="field">
+                <label>
+                  {getAssetMeta(form.currency).kind === 'crypto'
+                    ? `Rate (USD / 1 ${form.currency})`
+                    : `Rate (${form.currency} / 1 USD)`}
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  className="input"
+                  placeholder={String(
+                    getAssetMeta(form.currency).kind === 'crypto'
+                      ? liveRates.cryptoUsd?.[form.currency] ?? ''
+                      : liveRates.fiatPerUsd?.[form.currency] ?? ''
+                  )}
+                  value={form.customRate}
+                  onChange={(e) => setForm({ ...form, customRate: e.target.value })}
+                />
+              </div>
             )}
 
             <div className="field">

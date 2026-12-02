@@ -117,15 +117,15 @@ export default function WalletsView({
     const fromAmt = Number(trForm.fromAmount);
     const toAmt = Number(trForm.toAmount);
     if (!fromAcc || !toAcc) {
-      setTrError('Select both source and destination accounts.');
+      setTrError(t('trErrBoth'));
       return;
     }
     if (fromAcc.id === toAcc.id) {
-      setTrError('Source and destination accounts must be different.');
+      setTrError(t('trErrSame'));
       return;
     }
     if (!fromAmt || fromAmt <= 0 || !toAmt || toAmt <= 0) {
-      setTrError('Enter positive amounts for both sides.');
+      setTrError(t('trErrPositive'));
       return;
     }
 
@@ -157,17 +157,17 @@ export default function WalletsView({
         <div className="kpi-card">
           <div className="kpi-label">{t('netWorth')}</div>
           <div className="kpi-value">{formatMoney(toDisp(totalFiatUsd + totalCryptoUsd), displayCurrency)}</div>
-          <div className="kpi-sub">{accounts.length} wallets & accounts</div>
+          <div className="kpi-sub">{accounts.length} {t('walletsCountSub')}</div>
         </div>
         <div className="kpi-card">
           <div className="kpi-label">{t('fiatTotal')}</div>
           <div className="kpi-value">{formatMoney(toDisp(totalFiatUsd), displayCurrency)}</div>
-          <div className="kpi-sub">{fiatAccounts.length} bank / cash / travel cards</div>
+          <div className="kpi-sub">{fiatAccounts.length} {t('fiatCountSub')}</div>
         </div>
         <div className="kpi-card">
           <div className="kpi-label">{t('cryptoTotal')}</div>
           <div className="kpi-value">{formatMoney(toDisp(totalCryptoUsd), displayCurrency)}</div>
-          <div className="kpi-sub">{cryptoAccounts.length} crypto wallets (USDT, BTC, ETH, XRP)</div>
+          <div className="kpi-sub">{cryptoAccounts.length} {t('cryptoCountSub')}</div>
         </div>
       </div>
 
@@ -427,7 +427,7 @@ export default function WalletsView({
           </div>
           {transfers.length === 0 ? (
             <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>
-              No transfers recorded yet. Use the form to record P2P USDT sales, USD→EUR conversions, or bank transfers.
+              {t('noTransfersYet')}
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

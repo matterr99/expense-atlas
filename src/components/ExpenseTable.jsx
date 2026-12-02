@@ -310,15 +310,18 @@ export default function ExpenseTable({
                     <td>
                       <div style={{ fontWeight: 500, lineHeight: 1.3 }}>{exp.description || '—'}</div>
                       {exp.currency === 'VES' && (
-                        <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                        <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: 2, fontFamily: 'var(--font-mono)' }}>
                           {exp.rateType === 'bcvEur'
                             ? 'BCV EUR'
                             : exp.rateType === 'parallel'
-                            ? 'Parallel'
-                            : exp.rateType === 'custom'
-                            ? 'Custom'
+                            ? 'USDT / Parallel'
                             : 'BCV USD'}{' '}
                           @ {Number(calc.appliedRate || 0).toFixed(2)}
+                        </div>
+                      )}
+                      {exp.currency !== 'VES' && exp.currency !== 'USD' && exp.customRate && Number(exp.customRate) > 0 && (
+                        <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: 2, fontFamily: 'var(--font-mono)' }}>
+                          {exp.currency} @ {Number(exp.customRate).toFixed(2)}
                         </div>
                       )}
                     </td>
