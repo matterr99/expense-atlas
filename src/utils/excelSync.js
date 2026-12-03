@@ -68,9 +68,10 @@ export function exportAtlasToExcel(state) {
   const wsRates = XLSX.utils.json_to_sheet(rateRows);
   XLSX.utils.book_append_sheet(wb, wsRates, 'Exchange Rates');
 
-  // 5. Person Summary Sheet
+  // 5. Person Summary Sheet (expenses only)
   const byPerson = {};
   state.expenses.forEach((e) => {
+    if (e.type === 'income') return;
     const p = e.person || 'Home / General';
     const calc = computeExpenseValues(e, state.rateHistory, state.liveRates);
     if (!byPerson[p]) byPerson[p] = { Person: p, Count: 0, OfficialUSD: 0, RealParallelUSD: 0 };
@@ -85,6 +86,26 @@ export function exportAtlasToExcel(state) {
   }));
   const wsPerson = XLSX.utils.json_to_sheet(personRows);
   XLSX.utils.book_append_sheet(wb, wsPerson, 'By Person');
+
+  // 6. Transfers Sheet
+  if (Array.isArray(state.transfers) && state.transfers.length > 0) {
+    const trRows = state.transfers.map((tr) => {
+      const fromAcc = state.accounts.find((a) => a.id === tr.fromAccountId);
+      const toAcc = state.accounts.find((a) => a.id === tr.toAccountId);
+      return {
+        Date: tr.date,
+        FromAccount: fromAcc ? fromAcc.name : tr.fromAccountId,
+        FromAmount: tr.fromAmount,
+        FromCurrency: tr.fromCurrency,
+        ToAccount: toAcc ? toAcc.name : tr.toAccountId,
+        ToAmount: tr.toAmount,
+        ToCurrency: tr.toCurrency,
+        Note: tr.note || '',
+      };
+    });
+    const wsTransfers = XLSX.utils.json_to_sheet(trRows);
+    XLSX.utils.book_append_sheet(wb, wsTransfers, 'Transfers');
+  }
 
   const filename = `Expense-Atlas-${getLocalTodayISO()}.xlsx`;
   XLSX.writeFile(wb, filename);

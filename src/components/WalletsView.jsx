@@ -15,6 +15,7 @@ import {
   CRYPTO_ASSETS,
   convertFromUsd,
   convertToUsd,
+  convertUsdToAsset,
   formatMoney,
   getAssetMeta,
   getLocalTodayISO,
@@ -27,6 +28,7 @@ export default function WalletsView({
   onSaveAccount,
   onDeleteAccount,
   onRecordTransfer,
+  onDeleteTransfer,
   onUpdateCryptoPrice,
   onRefreshRates,
   refreshing,
@@ -109,13 +111,57 @@ export default function WalletsView({
     setShowAccForm(false);
   }
 
+  const fromAccObj = accounts.find((a) => a.id === trForm.fromAccountId) || null;
+  const toAccObj = accounts.find((a) => a.id === trForm.toAccountId) || null;
+  const isSameCurrencyTransfer = Boolean(
+    fromAccObj && toAccObj && fromAccObj.currency === toAccObj.currency
+  );
+
+  function estimateReceivedAmount(fromAmtStr, fromAcc, toAcc) {
+    const amt = Number(fromAmtStr);
+    if (!amt || amt <= 0 || !fromAcc || !toAcc) return '';
+    if (fromAcc.currency === toAcc.currency) return String(amt);
+    const usd = convertToUsd(amt, fromAcc.currency, liveRates, 'parallel');
+    const target = convertUsdToAsset(usd, toAcc.currency, liveRates, 'parallel');
+    return target > 0 ? String(Number(target.toFixed(4))) : '';
+  }
+
+  function handleFromAmountChange(val) {
+    setTrForm((prev) => ({
+      ...prev,
+      fromAmount: val,
+      toAmount: isSameCurrencyTransfer
+        ? val
+        : estimateReceivedAmount(val, fromAccObj, toAccObj),
+    }));
+  }
+
+  function handleTransferAccountChange(field, nextId) {
+    setTrForm((prev) => {
+      const nextFromId = field === 'fromAccountId' ? nextId : prev.fromAccountId;
+      const nextToId = field === 'toAccountId' ? nextId : prev.toAccountId;
+      const fAcc = accounts.find((a) => a.id === nextFromId);
+      const tAcc = accounts.find((a) => a.id === nextToId);
+      const nextToAmt =
+        prev.fromAmount && fAcc && tAcc
+          ? estimateReceivedAmount(prev.fromAmount, fAcc, tAcc)
+          : prev.toAmount;
+      return {
+        ...prev,
+        [field]: nextId,
+        toAmount: nextToAmt,
+      };
+    });
+  }
+
   function submitTransfer(e) {
     e.preventDefault();
     setTrError('');
     const fromAcc = accounts.find((a) => a.id === trForm.fromAccountId);
     const toAcc = accounts.find((a) => a.id === trForm.toAccountId);
     const fromAmt = Number(trForm.fromAmount);
-    const toAmt = Number(trForm.toAmount);
+    const sameCur = fromAcc && toAcc && fromAcc.currency === toAcc.currency;
+    const toAmt = sameCur ? fromAmt : Number(trForm.toAmount);
     if (!fromAcc || !toAcc) {
       setTrError(t('trErrBoth'));
       return;
@@ -131,14 +177,14 @@ export default function WalletsView({
 
     onRecordTransfer({
       id: `tr-${Date.now()}`,
-      date: trForm.date,
+      date: trForm.date || getLocalTodayISO(),
       fromAccountId: fromAcc.id,
       toAccountId: toAcc.id,
       fromAmount: fromAmt,
       fromCurrency: fromAcc.currency,
       toAmount: toAmt,
       toCurrency: toAcc.currency,
-      note: trForm.note.trim() || `${fromAcc.currency} → ${toAcc.currency}`,
+      note: trForm.note.trim() || `${fromAcc.name} → ${toAcc.name}`,
     });
     setTrForm((prev) => ({ ...prev, fromAmount: '', toAmount: '', note: '' }));
   }
@@ -354,10 +400,10 @@ export default function WalletsView({
               <select
                 className="select"
                 value={trForm.fromAccountId}
-                onChange={(e) => setTrForm({ ...trForm, fromAccountId: e.target.value })}
+                onChange={(e) => handleTransferAccountChange('fromAccountId', e.target.value)}
                 required
               >
-                <option value="">Select...</option>
+                <option value="">{t('selectPlaceholder')}</option>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>
                 ))}
@@ -368,44 +414,59 @@ export default function WalletsView({
               <select
                 className="select"
                 value={trForm.toAccountId}
-                onChange={(e) => setTrForm({ ...trForm, toAccountId: e.target.value })}
+                onChange={(e) => handleTransferAccountChange('toAccountId', e.target.value)}
                 required
               >
-                <option value="">Select...</option>
+                <option value="">{t('selectPlaceholder')}</option>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>
                 ))}
               </select>
             </div>
             <div className="field">
-              <label>{t('fromAmount')}</label>
+              <label>{t('date')}</label>
+              <input
+                type="date"
+                className="input"
+                value={trForm.date}
+                onChange={(e) => setTrForm({ ...trForm, date: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label>
+                {isSameCurrencyTransfer
+                  ? `${t('transferAmount')} (${fromAccObj?.currency || ''})`
+                  : `${t('fromAmount')} (${fromAccObj?.currency || ''})`}
+              </label>
               <input
                 type="number"
                 step="any"
                 className="input"
                 placeholder="e.g. 200"
                 value={trForm.fromAmount}
-                onChange={(e) => setTrForm({ ...trForm, fromAmount: e.target.value })}
+                onChange={(e) => handleFromAmountChange(e.target.value)}
                 required
               />
             </div>
-            <div className="field">
-              <label>{t('toAmount')}</label>
-              <input
-                type="number"
-                step="any"
-                className="input"
-                placeholder="e.g. 13600"
-                value={trForm.toAmount}
-                onChange={(e) => setTrForm({ ...trForm, toAmount: e.target.value })}
-                required
-              />
-            </div>
+            {!isSameCurrencyTransfer && (
+              <div className="field full">
+                <label>{t('toAmount')} ({toAccObj?.currency || ''})</label>
+                <input
+                  type="number"
+                  step="any"
+                  className="input"
+                  placeholder="e.g. 13600"
+                  value={trForm.toAmount}
+                  onChange={(e) => setTrForm({ ...trForm, toAmount: e.target.value })}
+                  required
+                />
+              </div>
+            )}
             <div className="field full">
               <label>{t('transferNote')}</label>
               <input
                 className="input"
-                placeholder="e.g. Sold USDT on Binance P2P or USD -> EUR for Spain"
+                placeholder="e.g. Moving savings, Sold USDT on Binance P2P, USD → EUR..."
                 value={trForm.note}
                 onChange={(e) => setTrForm({ ...trForm, note: e.target.value })}
               />
@@ -454,9 +515,23 @@ export default function WalletsView({
                       {tr.date} · {tr.note}
                     </div>
                   </div>
-                  <span className="badge badge-primary">
-                    {(tr.toAmount / (tr.fromAmount || 1)).toFixed(2)}x
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    {tr.fromCurrency !== tr.toCurrency && (
+                      <span className="badge badge-primary">
+                        {(tr.toAmount / (tr.fromAmount || 1)).toFixed(2)}x
+                      </span>
+                    )}
+                    {onDeleteTransfer && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-icon btn-danger"
+                        onClick={() => onDeleteTransfer(tr.id)}
+                        title="Delete & reverse balances"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

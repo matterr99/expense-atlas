@@ -395,6 +395,23 @@ export default function App() {
     notify(t('saved'));
   }
 
+  function handleDeleteTransfer(id) {
+    commitState((prev) => {
+      const target = prev.transfers.find((x) => x.id === id);
+      if (!target) return prev;
+      return {
+        ...prev,
+        transfers: prev.transfers.filter((x) => x.id !== id),
+        accounts: prev.accounts.map((a) => {
+          if (a.id === target.fromAccountId) return { ...a, balance: Number((a.balance + target.fromAmount).toFixed(6)) };
+          if (a.id === target.toAccountId) return { ...a, balance: Number((a.balance - target.toAmount).toFixed(6)) };
+          return a;
+        }),
+      };
+    });
+    notify(t('deleted'));
+  }
+
   function handleUpdateCryptoPrice(symbol, priceUsd) {
     setState((prev) => ({
       ...prev,
@@ -769,6 +786,7 @@ export default function App() {
                   onSaveAccount={handleSaveAccount}
                   onDeleteAccount={handleDeleteAccount}
                   onRecordTransfer={handleRecordTransfer}
+                  onDeleteTransfer={handleDeleteTransfer}
                   onUpdateCryptoPrice={handleUpdateCryptoPrice}
                   onRefreshRates={handleRefreshRates}
                   refreshing={refreshing}
@@ -839,7 +857,7 @@ export default function App() {
         })}
       </nav>
 
-      {/* Add / Edit Expense Modal */}
+      {/* Add / Edit Transaction Modal */}
       <ExpenseModal
         open={modalOpen}
         initialExpense={editingExpense}
@@ -848,6 +866,7 @@ export default function App() {
         t={t}
         onClose={() => setModalOpen(false)}
         onSave={handleSaveExpenses}
+        onRecordTransfer={handleRecordTransfer}
       />
 
       {toast && <div className="toast">{toast}</div>}

@@ -4,6 +4,8 @@ import {
   ALL_ASSETS,
   computeExpenseValues,
   convertFromUsd,
+  convertToUsd,
+  convertUsdToAsset,
   formatMoney,
   getAssetMeta,
   getLocalTodayISO,
@@ -29,11 +31,12 @@ export default function ExpenseModal({
   t,
   onClose,
   onSave,
+  onRecordTransfer,
 }) {
   const { accounts, trips, people, categories, rateHistory, liveRates } = state;
 
   const [form, setForm] = useState({
-    type: 'expense',
+    type: 'expense', // 'expense' | 'income' | 'transfer'
     date: getLocalTodayISO(),
     category: categories[0] || 'Groceries',
     description: '',
@@ -42,12 +45,15 @@ export default function ExpenseModal({
     rateType: 'bcvUsd',
     customRate: '',
     accountId: '',
+    toAccountId: '',
+    toAmount: '',
     person: people[0] || 'Home / General',
     tripId: '',
     taxDeductible: false,
     split5050: false,
     splitWith: people[1] || 'Partner',
   });
+  const [transferError, setTransferError] = useState('');
 
   function getDefaultVesRate(rateType, dateStr) {
     const d = getRatesForDate(dateStr, rateHistory, liveRates);
@@ -80,6 +86,7 @@ export default function ExpenseModal({
           : cur === 'VES'
           ? String(getDefaultVesRate(rt, dt))
           : '';
+      setTransferError('');
       setForm({
         id: initialExpense.id,
         type: txType,
@@ -91,6 +98,8 @@ export default function ExpenseModal({
         rateType: rt,
         customRate: initialRateVal,
         accountId: defaultAcc,
+        toAccountId: accounts[1]?.id || '',
+        toAmount: '',
         person: initialExpense.person || people[0] || 'Home / General',
         tripId: initialExpense.tripId || '',
         taxDeductible: Boolean(initialExpense.taxDeductible),
@@ -99,6 +108,7 @@ export default function ExpenseModal({
       });
     } else {
       const today = getLocalTodayISO();
+      setTransferError('');
       setForm({
         type: 'expense',
         date: today,
@@ -109,6 +119,8 @@ export default function ExpenseModal({
         rateType: 'bcvUsd',
         customRate: String(getDefaultVesRate('bcvUsd', today)),
         accountId: accounts.find((a) => a.currency === 'VES')?.id || '',
+        toAccountId: accounts[1]?.id || '',
+        toAmount: '',
         person: people[0] || 'Home / General',
         tripId: '',
         taxDeductible: false,
@@ -191,8 +203,59 @@ export default function ExpenseModal({
     }
   }
 
+  const fromTransferAcc = accounts.find((a) => a.id === form.accountId) || null;
+  const toTransferAcc = accounts.find((a) => a.id === form.toAccountId) || null;
+  const isSameCurrencyTransfer = Boolean(
+    fromTransferAcc && toTransferAcc && fromTransferAcc.currency === toTransferAcc.currency
+  );
+
+  function estimateTransferTarget(exprStr, fAcc, tAcc) {
+    const amt = evaluateMathExpression(exprStr);
+    if (!amt || amt <= 0 || !fAcc || !tAcc) return '';
+    if (fAcc.currency === tAcc.currency) return String(amt);
+    const usd = convertToUsd(amt, fAcc.currency, liveRates, 'parallel');
+    const converted = convertUsdToAsset(usd, tAcc.currency, liveRates, 'parallel');
+    return converted > 0 ? String(Number(converted.toFixed(4))) : '';
+  }
+
   function handleSubmit(e) {
     e.preventDefault();
+    if (form.type === 'transfer') {
+      setTransferError('');
+      const fromAcc = accounts.find((a) => a.id === form.accountId);
+      const toAcc = accounts.find((a) => a.id === form.toAccountId);
+      const fromAmt = evaluateMathExpression(form.amountExpr);
+      const sameCur = fromAcc && toAcc && fromAcc.currency === toAcc.currency;
+      const toAmt = sameCur ? fromAmt : Number(form.toAmount);
+      if (!fromAcc || !toAcc) {
+        setTransferError(t('trErrBoth'));
+        return;
+      }
+      if (fromAcc.id === toAcc.id) {
+        setTransferError(t('trErrSame'));
+        return;
+      }
+      if (!fromAmt || fromAmt <= 0 || !toAmt || toAmt <= 0) {
+        setTransferError(t('trErrPositive'));
+        return;
+      }
+      if (onRecordTransfer) {
+        onRecordTransfer({
+          id: `tr-${Date.now()}`,
+          date: form.date || getLocalTodayISO(),
+          fromAccountId: fromAcc.id,
+          toAccountId: toAcc.id,
+          fromAmount: fromAmt,
+          fromCurrency: fromAcc.currency,
+          toAmount: toAmt,
+          toCurrency: toAcc.currency,
+          note: form.description.trim() || `${fromAcc.name} → ${toAcc.name}`,
+        });
+      }
+      onClose();
+      return;
+    }
+
     if (!numericAmt || numericAmt <= 0) return;
 
     const parsedManualRate = form.customRate !== '' && Number(form.customRate) > 0 ? Number(form.customRate) : '';
@@ -286,6 +349,33 @@ export default function ExpenseModal({
               >
                 + {t('typeIncome')}
               </button>
+              {!form.id && onRecordTransfer && (
+                <button
+                  type="button"
+                  className={`pill-btn ${form.type === 'transfer' ? 'active' : ''}`}
+                  onClick={() => {
+                    setTransferError('');
+                    setForm((prev) => {
+                      const nextFrom = prev.accountId && accounts.some((a) => a.id === prev.accountId)
+                        ? prev.accountId
+                        : accounts[0]?.id || '';
+                      const nextTo = prev.toAccountId && prev.toAccountId !== nextFrom && accounts.some((a) => a.id === prev.toAccountId)
+                        ? prev.toAccountId
+                        : accounts.find((a) => a.id !== nextFrom)?.id || '';
+                      return {
+                        ...prev,
+                        type: 'transfer',
+                        accountId: nextFrom,
+                        toAccountId: nextTo,
+                        tripId: '',
+                        split5050: false,
+                      };
+                    });
+                  }}
+                >
+                  ⇄ {t('typeTransfer')}
+                </button>
+              )}
             </div>
             {form.type === 'expense' && (
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', cursor: 'pointer', color: 'var(--text-muted)' }}>
@@ -299,6 +389,136 @@ export default function ExpenseModal({
             )}
           </div>
 
+          {form.type === 'transfer' ? (
+            accounts.length < 2 ? (
+              <div style={{ padding: 16, borderRadius: 'var(--radius-sm)', background: 'var(--bg-subtle)', color: 'var(--text-muted)', fontSize: '0.86rem' }}>
+                {t('needTwoAccounts')}
+              </div>
+            ) : (
+              <div className="form-grid">
+                <div className="field">
+                  <label>{t('fromAccount')}</label>
+                  <select
+                    className="select"
+                    value={form.accountId}
+                    onChange={(e) => {
+                      const nextFrom = e.target.value;
+                      const fAcc = accounts.find((a) => a.id === nextFrom);
+                      const tAcc = accounts.find((a) => a.id === form.toAccountId);
+                      setForm((prev) => ({
+                        ...prev,
+                        accountId: nextFrom,
+                        toAmount: prev.amountExpr ? estimateTransferTarget(prev.amountExpr, fAcc, tAcc) : prev.toAmount,
+                      }));
+                    }}
+                    required
+                  >
+                    <option value="">{t('selectPlaceholder')}</option>
+                    {accounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} ({formatMoney(a.balance, a.currency)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="field">
+                  <label>{t('toAccount')}</label>
+                  <select
+                    className="select"
+                    value={form.toAccountId}
+                    onChange={(e) => {
+                      const nextTo = e.target.value;
+                      const fAcc = accounts.find((a) => a.id === form.accountId);
+                      const tAcc = accounts.find((a) => a.id === nextTo);
+                      setForm((prev) => ({
+                        ...prev,
+                        toAccountId: nextTo,
+                        toAmount: prev.amountExpr ? estimateTransferTarget(prev.amountExpr, fAcc, tAcc) : prev.toAmount,
+                      }));
+                    }}
+                    required
+                  >
+                    <option value="">{t('selectPlaceholder')}</option>
+                    {accounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} ({formatMoney(a.balance, a.currency)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="field">
+                  <label>{t('date')}</label>
+                  <input
+                    type="date"
+                    className="input"
+                    value={form.date}
+                    onChange={(e) => setForm({ ...form, date: e.target.value })}
+                    required
+                  />
+                </div>
+
+                <div className="field">
+                  <label>
+                    {isSameCurrencyTransfer
+                      ? `${t('transferAmount')} (${fromTransferAcc?.currency || ''})`
+                      : `${t('fromAmount')} (${fromTransferAcc?.currency || ''})`}
+                  </label>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="e.g. 500 or =200+300"
+                    value={form.amountExpr}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm((prev) => ({
+                        ...prev,
+                        amountExpr: val,
+                        toAmount: isSameCurrencyTransfer
+                          ? String(evaluateMathExpression(val) || '')
+                          : estimateTransferTarget(val, fromTransferAcc, toTransferAcc),
+                      }));
+                    }}
+                    required
+                    autoFocus
+                  />
+                </div>
+
+                {!isSameCurrencyTransfer && (
+                  <div className="field full">
+                    <label>{t('toAmount')} ({toTransferAcc?.currency || ''})</label>
+                    <input
+                      type="number"
+                      step="any"
+                      className="input"
+                      placeholder="Auto-estimated from live rate"
+                      value={form.toAmount}
+                      onChange={(e) => setForm({ ...form, toAmount: e.target.value })}
+                      required
+                    />
+                  </div>
+                )}
+
+                <div className="field full">
+                  <label>{t('transferNote')}</label>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="e.g. Moving savings, Sold USDT on Binance, USD → EUR..."
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  />
+                </div>
+
+                {transferError && (
+                  <div className="field full" style={{ color: 'var(--danger)', fontSize: '0.82rem', fontWeight: 600 }}>
+                    {transferError}
+                  </div>
+                )}
+              </div>
+            )
+          ) : (
           <div className="form-grid">
             <div className="field">
               <label>{t('date')}</label>
@@ -514,9 +734,10 @@ export default function ExpenseModal({
               </div>
             )}
           </div>
+          )}
 
           {/* Live Conversion Preview Box */}
-          {numericAmt > 0 && (
+          {form.type !== 'transfer' && numericAmt > 0 && (
             <div
               style={{
                 marginTop: 14,
@@ -561,8 +782,12 @@ export default function ExpenseModal({
             <button type="button" className="btn" onClick={onClose}>
               {t('cancel')}
             </button>
-            <button type="submit" className="btn btn-primary">
-              {t('saveExpense')}
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={form.type === 'transfer' && accounts.length < 2}
+            >
+              {form.type === 'transfer' ? t('saveTransfer') : t('saveExpense')}
             </button>
           </div>
         </form>
