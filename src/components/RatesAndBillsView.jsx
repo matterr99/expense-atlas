@@ -1,5 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+} from 'recharts';
+import {
   ArrowLeftRight,
   RefreshCw,
   CheckCircle2,
@@ -8,6 +18,7 @@ import {
   Users,
   Calculator,
   Trash2,
+  TrendingUp,
 } from 'lucide-react';
 import {
   computeExpenseValues,
@@ -23,6 +34,7 @@ export default function RatesAndBillsView({
   displayCurrency,
   t,
   onSaveRates,
+  onDeleteRate,
   onRefreshRates,
   refreshing,
   onPayBill,
@@ -69,6 +81,41 @@ export default function RatesAndBillsView({
   const parUsdRes = liveRates.parallelUsd > 0 ? bsVal / liveRates.parallelUsd : 0;
   const brechaSaved = bcvUsdRes - parUsdRes;
   const brechaPct = bcvUsdRes > 0 ? ((brechaSaved / bcvUsdRes) * 100).toFixed(1) : '0.0';
+
+  const rateChartData = useMemo(() => {
+    const source =
+      rateHistory && rateHistory.length > 0
+        ? rateHistory
+        : [
+            {
+              date: getLocalTodayISO(),
+              bcvUsd: liveRates.bcvUsd,
+              bcvEur: liveRates.bcvEur,
+              parallelUsd: liveRates.parallelUsd,
+              isLiveFallback: true,
+            },
+          ];
+    return [...source]
+      .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+      .map((r) => {
+        const bcvUsd = Number(r.bcvUsd) || 0;
+        const bcvEur = Number(r.bcvEur) || 0;
+        const parallelUsd = Number(r.parallelUsd) || 0;
+        const gapPct = bcvUsd > 0 ? ((parallelUsd - bcvUsd) / bcvUsd) * 100 : 0;
+        return {
+          date: r.date || '',
+          shortDate: (r.date || '').slice(5),
+          bcvUsd,
+          bcvEur,
+          parallelUsd,
+          gapPct,
+          isLiveFallback: Boolean(r.isLiveFallback),
+        };
+      });
+  }, [rateHistory, liveRates.bcvUsd, liveRates.bcvEur, liveRates.parallelUsd]);
+
+  const rateTableRows = useMemo(() => [...rateChartData].reverse(), [rateChartData]);
+  const showRateDots = rateChartData.length <= 40;
 
   const personTotals = useMemo(() => {
     const map = {};
@@ -212,6 +259,139 @@ export default function RatesAndBillsView({
               <button type="submit" className="btn btn-primary">{t('addRateRow')}</button>
             </div>
           </form>
+        </div>
+      </div>
+
+      {/* Row 1.5: Dollar Value in BCV USD, BCV EUR & Binance (Chart + Table) */}
+      <div className="grid-2">
+        <div className="card">
+          <div className="card-header">
+            <h3 className="card-title"><TrendingUp size={17} color="var(--primary)" /> {t('rateChartTitle')}</h3>
+            <span className="badge">{rateChartData.length} {t('rateEntriesCount')}</span>
+          </div>
+          <div style={{ width: '100%', height: 270 }}>
+            <ResponsiveContainer>
+              <LineChart data={rateChartData}>
+                <CartesianGrid strokeDasharray="2 4" stroke="var(--border)" vertical={false} />
+                <XAxis
+                  dataKey="shortDate"
+                  stroke="var(--border)"
+                  tick={{ fill: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 11 }}
+                />
+                <YAxis
+                  stroke="var(--border)"
+                  tick={{ fill: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 11 }}
+                />
+                <Tooltip
+                  contentStyle={{
+                    background: 'var(--bg-elev-solid)',
+                    border: '1px solid var(--border-strong)',
+                    borderRadius: 6,
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.76rem',
+                    color: 'var(--text)',
+                  }}
+                  formatter={(value) => `Bs ${Number(value).toFixed(2)}`}
+                  labelFormatter={(_, payload) => payload?.[0]?.payload?.date || ''}
+                />
+                <Legend wrapperStyle={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem' }} />
+                <Line
+                  type="monotone"
+                  dataKey="bcvUsd"
+                  name={t('bcvUsd')}
+                  stroke="#CA8C73"
+                  strokeWidth={2}
+                  dot={showRateDots ? { r: 3, fill: '#CA8C73', strokeWidth: 0 } : false}
+                  activeDot={{ r: 5, fill: '#CA8C73', strokeWidth: 0 }}
+                  isAnimationActive={showRateDots}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="bcvEur"
+                  name={t('bcvEur')}
+                  stroke="#BCBABB"
+                  strokeWidth={1.8}
+                  strokeDasharray="4 3"
+                  dot={showRateDots ? { r: 2.5, fill: '#BCBABB', strokeWidth: 0 } : false}
+                  activeDot={{ r: 5, fill: '#BCBABB', strokeWidth: 0 }}
+                  isAnimationActive={showRateDots}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="parallelUsd"
+                  name={t('binanceUsdt')}
+                  stroke="#DF4118"
+                  strokeWidth={2.2}
+                  dot={showRateDots ? { r: 3, fill: '#DF4118', strokeWidth: 0 } : false}
+                  activeDot={{ r: 5, fill: '#DF4118', strokeWidth: 0 }}
+                  isAnimationActive={showRateDots}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          {rateHistory.length === 0 && (
+            <div style={{ marginTop: 8, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              {t('noRateHistoryYet')}
+            </div>
+          )}
+        </div>
+
+        <div className="card">
+          <div className="card-header">
+            <h3 className="card-title"><ArrowLeftRight size={17} color="var(--accent)" /> {t('rateHistoryTitle')}</h3>
+            <span className="badge badge-primary">Bs / $ · €</span>
+          </div>
+          <div className="table-wrap" style={{ maxHeight: 300, overflowY: 'auto' }}>
+            <table className="tx-table tx-compact">
+              <thead>
+                <tr>
+                  <th scope="col">{t('date')}</th>
+                  <th scope="col" className="num">{t('bcvUsd')}</th>
+                  <th scope="col" className="num">{t('bcvEur')}</th>
+                  <th scope="col" className="num">{t('binanceUsdt')}</th>
+                  <th scope="col" className="num">{t('gapLabel')}</th>
+                  {onDeleteRate && <th scope="col" className="num" aria-label={t('actions')}></th>}
+                </tr>
+              </thead>
+              <tbody>
+                {rateTableRows.map((row, idx) => (
+                  <tr key={`${row.date}-${idx}`}>
+                    <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
+                      {row.date}
+                    </td>
+                    <td className="num" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                      Bs {row.bcvUsd.toFixed(2)}
+                    </td>
+                    <td className="num" style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--accent)' }}>
+                      Bs {row.bcvEur.toFixed(2)}
+                    </td>
+                    <td className="num" style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: 'var(--primary)' }}>
+                      Bs {row.parallelUsd.toFixed(2)}
+                    </td>
+                    <td className="num" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                      <span className="badge badge-warning">
+                        {row.gapPct >= 0 ? '+' : ''}{row.gapPct.toFixed(1)}%
+                      </span>
+                    </td>
+                    {onDeleteRate && (
+                      <td className="num">
+                        {!row.isLiveFallback && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-icon btn-danger"
+                            onClick={() => onDeleteRate(row.date)}
+                            title={t('deleteLabel')}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -376,7 +556,7 @@ export default function RatesAndBillsView({
             list="atlas-budget-cats"
             className="input"
             style={{ width: 180 }}
-            placeholder="Category"
+            placeholder={t('category')}
             value={newBudgetCat}
             onChange={(e) => setNewBudgetCat(e.target.value)}
           />
@@ -388,7 +568,7 @@ export default function RatesAndBillsView({
             step="any"
             className="input"
             style={{ width: 120 }}
-            placeholder="Limit (USD)"
+            placeholder={t('budgetLimitPlaceholder')}
             value={newBudgetAmt}
             onChange={(e) => setNewBudgetAmt(e.target.value)}
           />

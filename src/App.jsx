@@ -462,6 +462,14 @@ export default function App() {
     notify(t('saved'));
   }
 
+  function handleDeleteRate(date) {
+    commitState((prev) => ({
+      ...prev,
+      rateHistory: prev.rateHistory.filter((r) => r.date !== date),
+    }));
+    notify(t('deleted'));
+  }
+
   function handlePayBill(bill, month) {
     const newExp = {
       id: `exp-bill-${Date.now()}`,
@@ -799,6 +807,7 @@ export default function App() {
                   displayCurrency={displayCurrency}
                   t={t}
                   onSaveRates={handleSaveRates}
+                  onDeleteRate={handleDeleteRate}
                   onRefreshRates={handleRefreshRates}
                   refreshing={refreshing}
                   onPayBill={handlePayBill}

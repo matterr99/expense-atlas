@@ -538,7 +538,7 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
               </ResponsiveContainer>
             ) : (
               <div style={{ height: '100%', display: 'grid', placeItems: 'center', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
-                Add bank or crypto wallets (USDT, BTC, ETH, XRP) in Wallets tab.
+                {t('addWalletsHint')}
               </div>
             )}
           </div>
@@ -571,7 +571,7 @@ export default function Dashboard({ state, displayCurrency, t, onNavigate }) {
                   <Legend wrapperStyle={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem' }} />
                   <Line type="monotone" dataKey="bcvUsd" name="BCV USD" stroke="#CA8C73" strokeWidth={1.8} dot={showRateDots ? { r: 2.5, fill: '#CA8C73', strokeWidth: 0 } : false} activeDot={{ r: 4, fill: '#CA8C73', strokeWidth: 0 }} isAnimationActive={showRateDots} />
                   <Line type="monotone" dataKey="bcvEur" name="BCV EUR" stroke="#BCBABB" strokeWidth={1.5} strokeDasharray="3 3" dot={false} isAnimationActive={showRateDots} />
-                  <Line type="monotone" dataKey="parallelUsd" name="Parallel / USDT" stroke="#DF4118" strokeWidth={2} dot={showRateDots ? { r: 3, fill: '#DF4118', strokeWidth: 0 } : false} activeDot={{ r: 4, fill: '#DF4118', strokeWidth: 0 }} isAnimationActive={showRateDots} />
+                  <Line type="monotone" dataKey="parallelUsd" name={t('binanceUsdt')} stroke="#DF4118" strokeWidth={2} dot={showRateDots ? { r: 3, fill: '#DF4118', strokeWidth: 0 } : false} activeDot={{ r: 4, fill: '#DF4118', strokeWidth: 0 }} isAnimationActive={showRateDots} />
                 </LineChart>
               </ResponsiveContainer>
             )}

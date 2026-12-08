@@ -265,6 +265,14 @@ export const TRANSLATIONS = {
     brechaResultEur: 'At BCV EUR',
     brechaResultPar: 'At Parallel / USDT',
     brechaSavedText: 'Real discount paying in Bs vs. Parallel',
+    rateHistoryTitle: 'Dollar & Euro Rates Table (BCV vs. Binance)',
+    rateChartTitle: 'Exchange Rate Trend (BCV USD, BCV EUR & Binance)',
+    binanceUsdt: 'Binance / USDT',
+    noRateHistoryYet: 'Showing current live rates. Click "Live Rates" or save rates above to build your daily history.',
+    rateEntriesCount: 'entries',
+    budgetLimitPlaceholder: 'Limit (USD)',
+    deleteLabel: 'Delete',
+    addWalletsHint: 'Add bank or crypto wallets (USDT, BTC, ETH, XRP) in the Wallets tab.',
 
     // OCR
     ocrTitle: 'Receipt & Transfer OCR Scanner',
@@ -550,6 +558,14 @@ export const TRANSLATIONS = {
     brechaResultEur: 'A Tasa BCV EUR',
     brechaResultPar: 'A Tasa Paralelo / USDT',
     brechaSavedText: 'Ahorro real pagando en Bs vs. Paralelo',
+    rateHistoryTitle: 'Tabla de Tasas (BCV USD, BCV EUR y Binance)',
+    rateChartTitle: 'Gráfico de Tasas (BCV USD, BCV EUR y Binance)',
+    binanceUsdt: 'Binance / USDT',
+    noRateHistoryYet: 'Mostrando tasas actuales. Haz clic en "Tasas en Vivo" o guarda las tasas arriba para crear tu historial diario.',
+    rateEntriesCount: 'registros',
+    budgetLimitPlaceholder: 'Límite (USD)',
+    deleteLabel: 'Eliminar',
+    addWalletsHint: 'Agrega cuentas bancarias o billeteras cripto (USDT, BTC, ETH, XRP) en la pestaña Cuentas y Cripto.',
 
     // OCR
     ocrTitle: 'Escáner OCR de Recibos y Transferencias',
