@@ -34,6 +34,8 @@ import {
   computeExpenseValues,
   convertUsdToAsset,
   fetchAllLiveRates,
+  fetchHistoricalVzlaRates,
+  fetchRatesForSpecificDate,
   getLocalTodayISO,
 } from './utils/currency';
 import { evaluateMathExpression } from './utils/mathEval';
@@ -122,6 +124,7 @@ export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [syncingHistory, setSyncingHistory] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState('');
 
@@ -470,6 +473,71 @@ export default function App() {
     notify(t('deleted'));
   }
 
+  async function handleSyncHistoricalRates() {
+    setSyncingHistory(true);
+    const res = await fetchHistoricalVzlaRates(stateRef.current.liveRates);
+    if (!res.ok || res.entries.length === 0) {
+      setSyncingHistory(false);
+      notify(t('syncHistoryFailed'));
+      return { ok: false, added: 0 };
+    }
+    let addedCount = 0;
+    commitState((prev) => {
+      const map = new Map();
+      for (const r of prev.rateHistory || []) {
+        if (r?.date) map.set(r.date, r);
+      }
+      for (const e of res.entries) {
+        const existing = map.get(e.date);
+        if (!existing) {
+          map.set(e.date, e);
+          addedCount++;
+        } else {
+          map.set(e.date, {
+            date: e.date,
+            bcvUsd: Number(existing.bcvUsd) > 0 ? existing.bcvUsd : e.bcvUsd,
+            bcvEur: Number(existing.bcvEur) > 0 ? existing.bcvEur : e.bcvEur,
+            parallelUsd: Number(existing.parallelUsd) > 0 ? existing.parallelUsd : e.parallelUsd,
+          });
+        }
+      }
+      const nextHistory = Array.from(map.values()).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      return { ...prev, rateHistory: nextHistory };
+    });
+    setSyncingHistory(false);
+    notify(`${t('syncHistoryDone')} (${res.oldestDate} → ${res.newestDate}, +${addedCount})`);
+    return { ok: true, added: addedCount, total: res.count, oldestDate: res.oldestDate, newestDate: res.newestDate };
+  }
+
+  async function handleLookupDateRate(isoDate) {
+    const res = await fetchRatesForSpecificDate(isoDate, stateRef.current.liveRates);
+    if (!res.ok || !res.entry) {
+      notify(t('lookupDateNotFound'));
+      return { ok: false, entry: null };
+    }
+    commitState((prev) => {
+      const map = new Map();
+      for (const r of prev.rateHistory || []) {
+        if (r?.date) map.set(r.date, r);
+      }
+      const existing = map.get(res.entry.date);
+      if (!existing) {
+        map.set(res.entry.date, res.entry);
+      } else {
+        map.set(res.entry.date, {
+          date: res.entry.date,
+          bcvUsd: Number(existing.bcvUsd) > 0 ? existing.bcvUsd : res.entry.bcvUsd,
+          bcvEur: Number(existing.bcvEur) > 0 ? existing.bcvEur : res.entry.bcvEur,
+          parallelUsd: Number(existing.parallelUsd) > 0 ? existing.parallelUsd : res.entry.parallelUsd,
+        });
+      }
+      const nextHistory = Array.from(map.values()).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      return { ...prev, rateHistory: nextHistory };
+    });
+    notify(`${t('saved')} (${isoDate})`);
+    return { ok: true, entry: res.entry };
+  }
+
   function handlePayBill(bill, month) {
     const newExp = {
       id: `exp-bill-${Date.now()}`,
@@ -808,6 +876,9 @@ export default function App() {
                   t={t}
                   onSaveRates={handleSaveRates}
                   onDeleteRate={handleDeleteRate}
+                  onSyncHistory={handleSyncHistoricalRates}
+                  syncingHistory={syncingHistory}
+                  onLookupDateRate={handleLookupDateRate}
                   onRefreshRates={handleRefreshRates}
                   refreshing={refreshing}
                   onPayBill={handlePayBill}

@@ -274,10 +274,14 @@ export async function fetchAllLiveRates(currentRates = DEFAULT_LIVE_RATES) {
   let successCount = 0;
 
   // 1. Venezuela BCV & Parallel (ve.dolarapi.com)
+  let gotDirectBcvEur = false;
   try {
-    const res = await fetch('https://ve.dolarapi.com/v1/dolares', { signal: AbortSignal.timeout(8000) });
-    if (res.ok) {
-      const list = await res.json();
+    const [dolRes, eurRes] = await Promise.allSettled([
+      fetch('https://ve.dolarapi.com/v1/dolares', { signal: AbortSignal.timeout(8000) }),
+      fetch('https://ve.dolarapi.com/v1/euros', { signal: AbortSignal.timeout(8000) }),
+    ]);
+    if (dolRes.status === 'fulfilled' && dolRes.value.ok) {
+      const list = await dolRes.value.json();
       const oficial = list.find((x) => x.fuente === 'oficial' || /oficial|bcv/i.test(x.nombre));
       const paralelo = list.find((x) => x.fuente === 'paralelo' || /paralelo|bitcoin/i.test(x.nombre));
       if (oficial?.promedio > 0) {
@@ -286,6 +290,16 @@ export async function fetchAllLiveRates(currentRates = DEFAULT_LIVE_RATES) {
       }
       if (paralelo?.promedio > 0) {
         next.parallelUsd = Number(paralelo.promedio.toFixed(4));
+      }
+    }
+    if (eurRes.status === 'fulfilled' && eurRes.value.ok) {
+      const list = await eurRes.value.json();
+      const oficialEur = Array.isArray(list)
+        ? list.find((x) => x.fuente === 'oficial' || /oficial|bcv/i.test(x.nombre))
+        : null;
+      if (oficialEur?.promedio > 0) {
+        next.bcvEur = Number(oficialEur.promedio.toFixed(4));
+        gotDirectBcvEur = true;
       }
     }
   } catch {
@@ -303,8 +317,8 @@ export async function fetchAllLiveRates(currentRates = DEFAULT_LIVE_RATES) {
             next.fiatPerUsd[c.code] = Number(data.rates[c.code]);
           }
         }
-        // Compute BCV EUR accurately from BCV USD and live EUR/USD rate
-        if (next.bcvUsd > 0 && next.fiatPerUsd.EUR > 0) {
+        // Compute BCV EUR from BCV USD and live EUR/USD rate if direct BCV EUR wasn't returned
+        if (!gotDirectBcvEur && next.bcvUsd > 0 && next.fiatPerUsd.EUR > 0) {
           next.bcvEur = Number((next.bcvUsd / next.fiatPerUsd.EUR).toFixed(4));
         }
         successCount++;
@@ -337,4 +351,161 @@ export async function fetchAllLiveRates(currentRates = DEFAULT_LIVE_RATES) {
 
   next.updatedAt = new Date().toISOString();
   return { rates: next, partial: successCount < 3, successCount };
+}
+
+function extractRateValue(item) {
+  if (!item || typeof item !== 'object') return 0;
+  return Number(item.promedio) || Number(item.venta) || Number(item.compra) || 0;
+}
+
+function extractIsoDate(item) {
+  if (!item || typeof item !== 'object') return '';
+  const raw = String(item.fecha || item.fechaActualizacion || '');
+  const m = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+  return m ? m[1] : '';
+}
+
+function classifyVzlaSource(item) {
+  const s = String(item?.fuente || item?.nombre || '').toLowerCase();
+  if (/oficial|bcv/.test(s)) return 'oficial';
+  if (/paralelo|binance|bitcoin|enparalelo/.test(s)) return 'paralelo';
+  return '';
+}
+
+/**
+ * Fetch multi-year historical Venezuela rates (BCV USD, BCV EUR, Parallel/Binance)
+ * from public CORS-friendly DolarAPI endpoints.
+ */
+export async function fetchHistoricalVzlaRates(liveRates = DEFAULT_LIVE_RATES) {
+  const map = new Map();
+  const eurPerUsd = Number(liveRates?.fiatPerUsd?.EUR) > 0 ? Number(liveRates.fiatPerUsd.EUR) : 0.92;
+
+  const [dolRes, eurRes] = await Promise.allSettled([
+    fetch('https://ve.dolarapi.com/v1/historicos/dolares', { signal: AbortSignal.timeout(12000) }),
+    fetch('https://ve.dolarapi.com/v1/historicos/euros', { signal: AbortSignal.timeout(12000) }),
+  ]);
+
+  if (dolRes.status === 'fulfilled' && dolRes.value.ok) {
+    try {
+      const list = await dolRes.value.json();
+      if (Array.isArray(list)) {
+        for (const item of list) {
+          const date = extractIsoDate(item);
+          const val = extractRateValue(item);
+          const src = classifyVzlaSource(item);
+          if (!date || val <= 0 || !src) continue;
+          const row = map.get(date) || { date, bcvUsd: 0, bcvEur: 0, parallelUsd: 0 };
+          if (src === 'oficial') row.bcvUsd = val;
+          else if (src === 'paralelo') row.parallelUsd = val;
+          map.set(date, row);
+        }
+      }
+    } catch {
+      // ignore parse errors
+    }
+  }
+
+  if (eurRes.status === 'fulfilled' && eurRes.value.ok) {
+    try {
+      const list = await eurRes.value.json();
+      if (Array.isArray(list)) {
+        for (const item of list) {
+          const date = extractIsoDate(item);
+          const val = extractRateValue(item);
+          const src = classifyVzlaSource(item);
+          if (!date || val <= 0 || src !== 'oficial') continue;
+          const row = map.get(date) || { date, bcvUsd: 0, bcvEur: 0, parallelUsd: 0 };
+          row.bcvEur = val;
+          map.set(date, row);
+        }
+      }
+    } catch {
+      // ignore parse errors
+    }
+  }
+
+  const sorted = Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
+  let lastBcvUsd = 0;
+  let lastBcvEur = 0;
+  let lastParallelUsd = 0;
+  const entries = [];
+
+  for (const r of sorted) {
+    let bcvUsd = r.bcvUsd > 0 ? r.bcvUsd : lastBcvUsd;
+    let parallelUsd = r.parallelUsd > 0 ? r.parallelUsd : lastParallelUsd;
+    let bcvEur =
+      r.bcvEur > 0
+        ? r.bcvEur
+        : lastBcvEur > 0
+        ? lastBcvEur
+        : bcvUsd > 0
+        ? bcvUsd / eurPerUsd
+        : 0;
+
+    if (r.bcvUsd > 0) lastBcvUsd = r.bcvUsd;
+    if (r.bcvEur > 0) lastBcvEur = r.bcvEur;
+    if (r.parallelUsd > 0) lastParallelUsd = r.parallelUsd;
+
+    if (bcvUsd > 0 || parallelUsd > 0) {
+      entries.push({
+        date: r.date,
+        bcvUsd: Number((bcvUsd || 0).toFixed(4)),
+        bcvEur: Number((bcvEur || 0).toFixed(4)),
+        parallelUsd: Number((parallelUsd || 0).toFixed(4)),
+      });
+    }
+  }
+
+  return {
+    entries,
+    count: entries.length,
+    oldestDate: entries[0]?.date || '',
+    newestDate: entries[entries.length - 1]?.date || '',
+    ok: entries.length > 0,
+  };
+}
+
+/**
+ * Fetch Venezuela rates for a single specific ISO date (YYYY-MM-DD).
+ */
+export async function fetchRatesForSpecificDate(isoDate, liveRates = DEFAULT_LIVE_RATES) {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+    return { ok: false, entry: null };
+  }
+  const slashDate = isoDate.replace(/-/g, '/');
+  const eurPerUsd = Number(liveRates?.fiatPerUsd?.EUR) > 0 ? Number(liveRates.fiatPerUsd.EUR) : 0.92;
+
+  const [ofRes, parRes, eurRes] = await Promise.allSettled([
+    fetch(`https://ve.dolarapi.com/v1/historicos/dolares/oficial/${slashDate}`, { signal: AbortSignal.timeout(8000) }),
+    fetch(`https://ve.dolarapi.com/v1/historicos/dolares/paralelo/${slashDate}`, { signal: AbortSignal.timeout(8000) }),
+    fetch(`https://ve.dolarapi.com/v1/historicos/euros/oficial/${slashDate}`, { signal: AbortSignal.timeout(8000) }),
+  ]);
+
+  const pickVal = async (settled) => {
+    if (settled.status !== 'fulfilled' || !settled.value.ok) return 0;
+    try {
+      const data = await settled.value.json();
+      const obj = Array.isArray(data) ? data[0] : data;
+      return extractRateValue(obj);
+    } catch {
+      return 0;
+    }
+  };
+
+  const [bcvUsd, parallelUsd, rawEur] = await Promise.all([pickVal(ofRes), pickVal(parRes), pickVal(eurRes)]);
+  const bcvEur = rawEur > 0 ? rawEur : bcvUsd > 0 ? bcvUsd / eurPerUsd : 0;
+
+  if (bcvUsd <= 0 && parallelUsd <= 0) {
+    return { ok: false, entry: null };
+  }
+
+  return {
+    ok: true,
+    entry: {
+      date: isoDate,
+      bcvUsd: Number(bcvUsd.toFixed(4)),
+      bcvEur: Number(bcvEur.toFixed(4)),
+      parallelUsd: Number(parallelUsd.toFixed(4)),
+    },
+  };
 }
