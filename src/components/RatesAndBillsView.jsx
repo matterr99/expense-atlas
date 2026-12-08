@@ -71,6 +71,7 @@ export default function RatesAndBillsView({
   const [newBudgetCat, setNewBudgetCat] = useState('');
   const [newBudgetAmt, setNewBudgetAmt] = useState('');
   const [peoplePeriod, setPeoplePeriod] = useState({ mode: 'all', value: '', from: '', to: '' });
+  const [ratesPeriod, setRatesPeriod] = useState({ mode: 'all', value: '', from: '', to: '' });
 
   const currentMonth = getLocalTodayISO().slice(0, 7);
   const toDisp = (usd) => convertFromUsd(usd, displayCurrency, liveRates);
@@ -85,7 +86,7 @@ export default function RatesAndBillsView({
   const rateChartData = useMemo(() => {
     const source =
       rateHistory && rateHistory.length > 0
-        ? rateHistory
+        ? filterByPeriod(rateHistory, ratesPeriod)
         : [
             {
               date: getLocalTodayISO(),
@@ -112,7 +113,7 @@ export default function RatesAndBillsView({
           isLiveFallback: Boolean(r.isLiveFallback),
         };
       });
-  }, [rateHistory, liveRates.bcvUsd, liveRates.bcvEur, liveRates.parallelUsd]);
+  }, [rateHistory, ratesPeriod, liveRates.bcvUsd, liveRates.bcvEur, liveRates.parallelUsd]);
 
   const rateTableRows = useMemo(() => [...rateChartData].reverse(), [rateChartData]);
   const showRateDots = rateChartData.length <= 40;
@@ -263,6 +264,11 @@ export default function RatesAndBillsView({
       </div>
 
       {/* Row 1.5: Dollar Value in BCV USD, BCV EUR & Binance (Chart + Table) */}
+      {rateHistory.length > 0 && (
+        <div style={{ marginBottom: 12 }}>
+          <PeriodPicker items={rateHistory} period={ratesPeriod} onChange={setRatesPeriod} t={t} />
+        </div>
+      )}
       <div className="grid-2">
         <div className="card">
           <div className="card-header">
